@@ -8,14 +8,15 @@
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0a0a0c; color: #f5f5f7; display: flex; justify-content: center; min-height: 100vh; }
-    .container { width: 100%; max-width: 760px; padding: 24px; display: flex; flex-direction: column; }
+    .container { width: 100%; max-width: 760px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
     .card { background: #141418; border: 1px solid #2a2a32; border-radius: 14px; padding: 24px; }
     h1 { color: #eab308; margin-top: 0; letter-spacing: 1px; }
-    input { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #333; background: #1c1c22; color: #fff; }
+    input, textarea { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #333; background: #1c1c22; color: #fff; }
     button { padding: 12px 18px; border-radius: 8px; border: none; background: #eab308; color: #000; font-weight: 700; cursor: pointer; }
     button.secondary { background: #27272f; color: #fff; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-    .chat-box { flex: 1; min-height: 380px; max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+    button.small { padding: 7px 12px; font-size: 13px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+    .chat-box { flex: 1; min-height: 360px; max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
     .msg { padding: 12px 16px; border-radius: 12px; max-width: 85%; line-height: 1.5; white-space: pre-wrap; }
     .user { background: #eab308; color: #000; align-self: flex-end; font-weight: 500; }
     .bot { background: #1e1e26; border: 1px solid #2e2e38; align-self: flex-start; }
@@ -23,6 +24,13 @@
     .controls input { margin: 0; flex: 1; }
     .auth-link { display: inline-block; margin-top: 8px; padding: 8px 14px; background: #2563eb; color: #fff; text-decoration: none; border-radius: 6px; font-weight: 600; }
     .hidden { display: none; }
+    .services-box { border: 1px solid #2a2a32; border-radius: 14px; padding: 18px; background: #141418; }
+    .services-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .services-summary { margin-top: 12px; font-size: 14px; color: #d4d4d8; line-height: 1.6; }
+    .services-summary a { color: #eab308; text-decoration: none; }
+    .services-summary a:hover { text-decoration: underline; }
+    .muted-small { font-size: 12px; color: #a1a1aa; word-break: break-all; }
+    .editor-actions { margin-top: 8px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -50,8 +58,32 @@
         <button class="secondary" onclick="logout()">Esci</button>
       </div>
 
+      <!-- RIQUADRO SERVIZI ATTIVI -->
+      <section id="active-services-box" class="services-box" style="margin-bottom: 18px;">
+        <div class="services-header">
+          <strong>Servizi attivi</strong>
+          <button id="btn-toggle-rules" class="secondary small" type="button">Aggiorna regole</button>
+        </div>
+
+        <div id="services-summary" class="services-summary">
+          Caricamento stato servizi...
+        </div>
+
+        <div id="rules-editor" class="hidden" style="margin-top: 12px;">
+          <textarea
+            id="rules-textarea"
+            rows="5"
+            placeholder="Scrivi qui le regole del bot WhatsApp..."
+          ></textarea>
+          <div class="editor-actions">
+            <button id="btn-save-rules" class="small" type="button">Salva regole</button>
+            <span id="rules-status" style="font-size: 13px; color: #eab308;"></span>
+          </div>
+        </div>
+      </section>
+
       <div id="chat-box" class="chat-box">
-        <div class="msg bot">Ciao! Dimmi cosa fare: posso collegare la tua agenda Google, fissare appuntamenti o creare e mettere online un sito web per te.</div>
+        <div class="msg bot">Ciao! Dimmi cosa fare: posso collegare la tua agenda Google, fissare appuntamenti, creare e mettere online un sito web o configurare il tuo assistente WhatsApp.</div>
       </div>
 
       <div class="controls">
@@ -60,29 +92,25 @@
         <button onclick="sendMessage()">Invia</button>
       </div>
     </div>
-    <!-- Riquadro Servizi Attivi -->
-<section id="active-services-box" style="border:1px solid #333; border-radius:12px; padding:16px; margin-bottom:16px; background:#141418;">
-  <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
-    <strong>Servizi attivi</strong>
-    <button id="btn-toggle-rules" type="button" style="padding:6px 12px; border-radius:8px; cursor:pointer;">Aggiorna regole</button>
-  </div>
-
-  <div id="services-summary" style="margin-top:10px; font-size:14px; color:#ccc;">
-    Caricamento stato servizi...
-  </div>
-
-  <div id="rules-editor" style="display:none; margin-top:12px;">
-    <textarea id="rules-textarea" rows="5" style="width:100%; padding:10px; border-radius:8px; background:#0d0d10; color:#fff; border:1px solid #444;" placeholder="Scrivi qui le regole del bot WhatsApp..."></textarea>
-    <div style="margin-top:8px; display:flex; gap:8px;">
-      <button id="btn-save-rules" type="button" style="padding:8px 14px; border-radius:8px; cursor:pointer;">Salva regole</button>
-      <span id="rules-status" style="align-self:center; font-size:13px;"></span>
-    </div>
-  </div>
-</section>
   </div>
 
   <script>
-    let sb, sessionToken = null, history = [];
+    let sb, sessionToken = null, currentUserId = null, currentPlan = null, history = [];
+
+    const btnToggleRules = document.getElementById('btn-toggle-rules');
+    const rulesEditor = document.getElementById('rules-editor');
+    const rulesTextarea = document.getElementById('rules-textarea');
+    const btnSaveRules = document.getElementById('btn-save-rules');
+    const rulesStatus = document.getElementById('rules-status');
+    const servicesSummary = document.getElementById('services-summary');
+
+    function updateCreditsBadge(credits) {
+      if (credits === undefined) return;
+      const badge = document.getElementById('credits-badge');
+      badge.innerText = currentPlan
+        ? `Piano: ${currentPlan.toUpperCase()} | Crediti: ${credits}`
+        : `Crediti: ${credits}`;
+    }
 
     async function init() {
       const cfg = await fetch('/api/config').then(r => r.json());
@@ -112,14 +140,101 @@
       location.reload();
     }
 
+    async function loadActiveServices(preselectedMe = null) {
+      if (!sessionToken) return;
+      try {
+        const me = preselectedMe || await fetch('/api/me', {
+          headers: { Authorization: `Bearer ${sessionToken}` }
+        }).then(r => r.json());
+
+        if (me.profile) {
+          currentPlan = me.profile.plan;
+          updateCreditsBadge(me.profile.credits);
+        }
+
+        const bot = me.whatsappBot;
+        const sites = me.sites || [];
+        let html = '';
+
+        if (bot) {
+          const connStatus = bot.phone_number_id ? 'Credenziali impostate' : 'In attesa di Phone Number ID / Token';
+          const webhookUrl = `${window.location.origin}/api/whatsapp/webhook/${currentUserId}`;
+          html += `<div style="margin-bottom:8px;">
+            <strong>WhatsApp Bot:</strong> ${bot.active ? 'Attivo' : 'Disattivo'} (${connStatus})<br>
+            <span class="muted-small">Webhook: ${webhookUrl}</span>
+          </div>`;
+          if (bot.system_rules && !rulesTextarea.value) {
+            rulesTextarea.value = bot.system_rules;
+          }
+        } else {
+          html += `<div style="margin-bottom:8px;"><strong>WhatsApp Bot:</strong> Non ancora configurato</div>`;
+        }
+
+        if (sites.length > 0) {
+          const links = sites.map(s => `<a href="/s/${s.slug}" target="_blank">/s/${s.slug}</a>`).join(', ');
+          html += `<div><strong>Siti online:</strong> ${links}</div>`;
+        } else {
+          html += `<div><strong>Siti online:</strong> Nessuno</div>`;
+        }
+
+        servicesSummary.innerHTML = html;
+      } catch (err) {
+        servicesSummary.textContent = 'Errore nel caricamento dei servizi.';
+      }
+    }
+
     async function onAuthenticated(session) {
       sessionToken = session.access_token;
+      currentUserId = session.user.id;
       document.getElementById('auth-view').classList.add('hidden');
       document.getElementById('app-view').classList.remove('hidden');
 
-      const me = await fetch('/api/me', { headers: { Authorization: `Bearer ${sessionToken}` } }).then(r => r.json());
-      if (me.profile) document.getElementById('credits-badge').innerText = `Piano: ${me.profile.plan.toUpperCase()} | Crediti: ${me.profile.credits}`;
+      const me = await fetch('/api/me', {
+        headers: { Authorization: `Bearer ${sessionToken}` }
+      }).then(r => r.json());
+
+      await loadActiveServices(me);
     }
+
+    btnToggleRules.addEventListener('click', () => {
+      rulesEditor.classList.toggle('hidden');
+      rulesStatus.textContent = '';
+    });
+
+    btnSaveRules.addEventListener('click', async () => {
+      const newRules = rulesTextarea.value.trim();
+      if (!newRules || !sessionToken) return;
+
+      btnSaveRules.disabled = true;
+      rulesStatus.textContent = 'Aggiornamento in corso...';
+
+      const prompt = `Aggiorna le regole del mio bot WhatsApp con esattamente queste istruzioni senza modificare le credenziali esistenti:\n${newRules}`;
+      appendMsg(prompt, 'user');
+
+      try {
+        const res = await fetch('/api/jarvis', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${sessionToken}`
+          },
+          body: JSON.stringify({ message: prompt, history })
+        });
+
+        const data = await res.json();
+        appendMsg(data.reply, 'bot', data.auth_url);
+        updateCreditsBadge(data.credits);
+        history.push({ role: 'user', content: prompt }, { role: 'assistant', content: data.reply });
+
+        rulesStatus.textContent = 'Regole salvate!';
+        rulesEditor.classList.add('hidden');
+        await loadActiveServices();
+      } catch (err) {
+        rulesStatus.textContent = 'Errore durante il salvataggio.';
+      } finally {
+        btnSaveRules.disabled = false;
+      }
+    });
 
     function appendMsg(text, cls, authUrl = null) {
       const box = document.getElementById('chat-box');
@@ -158,10 +273,11 @@
 
       const data = await res.json();
       appendMsg(data.reply, 'bot', data.auth_url);
-      if (data.credits !== undefined) document.getElementById('credits-badge').innerText = `Crediti: ${data.credits}`;
+      updateCreditsBadge(data.credits);
 
       history.push({ role: 'user', content: text }, { role: 'assistant', content: data.reply });
       speak(data.reply);
+      await loadActiveServices();
     }
 
     function startVoice() {
