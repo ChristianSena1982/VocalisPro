@@ -9,6 +9,7 @@ app.use(express.static('public'));
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+const MODEL_NAME = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 
 function getOAuthClient() {
   return new google.auth.OAuth2(
@@ -18,7 +19,6 @@ function getOAuthClient() {
   );
 }
 
-// Middleware autenticazione utente
 async function requireAuth(req, res, next) {
   const token = req.headers.authorization?.replace('Bearer ', '');
   if (!token) return res.status(401).json({ error: 'Token mancante' });
@@ -30,7 +30,6 @@ async function requireAuth(req, res, next) {
   next();
 }
 
-// Configurazione pubblica per il frontend
 app.get('/api/config', (req, res) => {
   res.json({
     supabaseUrl: process.env.SUPABASE_URL,
@@ -38,7 +37,7 @@ app.get('/api/config', (req, res) => {
   });
 });
 
-// Callback OAuth Google Calendar per singolo utente
+// Callback OAuth Google Calendar
 app.get('/api/oauth/google/callback', async (req, res) => {
   const { code, state: userId } = req.query;
   if (!code || !userId) return res.status(400).send('Parametri mancanti');
@@ -61,7 +60,7 @@ app.get('/api/oauth/google/callback', async (req, res) => {
   }
 });
 
-// Hosting istantaneo dei siti creati dagli utenti
+// Hosting siti pubblicati dagli utenti
 app.get('/s/:slug', async (req, res) => {
   const { data } = await supabase
     .from('user_sites')
@@ -74,8 +73,97 @@ app.get('/s/:slug', async (req, res) => {
   res.send(data.html_code);
 });
 
-// Tool 1: Gestione Google Calendar autonoma
+// Verifica Webhook WhatsApp Cloud API per singolo utente
+app.get('/api/whatsapp/webhook/:userId', async (req, res) => {
+  const mode = req.query['hub.mode'];
+  const token = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+
+  const { data: bot } = await supabase
+    .from('whatsapp_bots')
+    .select('verify_token')
+    .eq('user_id', req.params.userId)
+    .single();
+
+  const expectedToken = bot?.verify_token || process.env.WHATSAPP_VERIFY_TOKEN || 'jarvis_verify_token';
+
+  if (mode === 'subscribe' && token === expectedToken) {
+    return res.status(200).send(challenge);
+  }
+  return res.sendStatus(403);
+});
+
+// Ricezione messaggi WhatsApp e risposta automatica basata su regole
+app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
+  res.sendStatus(200);
+
+  try {
+    const { userId } = req.params;
+    const entry = req.body?.entry?.[0];
+    const change = entry?.changes?.[0];
+    const msg = change?.value?.messages?.[0];
+
+    if (!msg || msg.type !== 'text') return;
+
+    const incomingText = msg.text.body;
+    const senderPhone = msg.from;
+
+    const { data: bot } = await supabase
+      .from('whatsapp_bots')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('active', true)
+      .single();
+
+    if (!bot) return;
+
+    const completion = await groq.chat.completions.create({
+      model: MODEL_NAME,
+      messages: [
+        {
+          role: 'system',
+          content: `Sei l'assistente WhatsApp automatico di questo account. Segui rigorosamente queste regole e istruzioni:\n${bot.system_rules}\nRispondi in modo chiaro, utile e naturale nella lingua del cliente.`
+        },
+        {
+          role: 'user',
+          content: incomingText
+        }
+      ],
+      temperature: 0.3
+    });
+
+    const replyText = completion.choices?.[0]?.message?.content?.trim();
+    const phoneNumberId = bot.phone_number_id || process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const accessToken = bot.access_token || process.env.WHATSAPP_ACCESS_TOKEN;
+
+    if (replyText && phoneNumberId && accessToken) {
+      await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          messaging_product: 'whatsapp',
+          to: senderPhone,
+          text: { body: replyText }
+        })
+      });
+    }
+  } catch (err) {
+    console.error('Errore webhook WhatsApp:', err.message);
+  }
+});
+
+// Tool 1: Google Calendar
 async function handleUserCalendar(userId, args, req) {
+  if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
+    return {
+      status: 'OAUTH_NOT_CONFIGURED',
+      instruction: 'Google OAuth non è ancora configurato sul server. Informa l utente senza bloccarti.'
+    };
+  }
+
   const { data: integration } = await supabase
     .from('user_integrations')
     .select('*')
@@ -131,7 +219,7 @@ async function handleUserCalendar(userId, args, req) {
   return { status: 'CONNECTED' };
 }
 
-// Tool 2: Generazione e pubblicazione immediata sito web
+// Tool 2: Pubblicazione siti web
 async function deployUserSite(userId, args) {
   const cleanSlug = `${args.site_slug.toLowerCase().replace(/[^a-z0-9-]/g, '-')}-${userId.slice(0, 5)}`;
 
@@ -148,6 +236,31 @@ async function deployUserSite(userId, args) {
   return { status: 'DEPLOYED', live_url: liveUrl };
 }
 
+// Tool 3: Configurazione e attivazione assistente WhatsApp automatico
+async function configureWhatsappBot(userId, args) {
+  const verifyToken = args.verify_token || 'jarvis_verify_token';
+
+  const { error } = await supabase.from('whatsapp_bots').upsert({
+    user_id: userId,
+    phone_number_id: args.phone_number_id || null,
+    access_token: args.access_token || null,
+    verify_token: verifyToken,
+    system_rules: args.system_rules,
+    active: args.active !== undefined ? args.active : true,
+    updated_at: new Date().toISOString()
+  }, { onConflict: 'user_id' });
+
+  if (error) return { status: 'ERROR', message: error.message };
+
+  const webhookUrl = `${process.env.BASE_URL}/api/whatsapp/webhook/${userId}`;
+  return {
+    status: 'CONFIGURED',
+    webhook_url: webhookUrl,
+    verify_token: verifyToken,
+    has_credentials: Boolean(args.phone_number_id && args.access_token)
+  };
+}
+
 const tools = [
   {
     type: 'function',
@@ -160,8 +273,8 @@ const tools = [
           action: { type: 'string', enum: ['check_connection', 'create_event', 'list_events'] },
           title: { type: 'string' },
           description: { type: 'string' },
-          start_iso: { type: 'string', description: 'Data inizio formato ISO 8601 con offset es. 2026-12-16T15:00:00+01:00' },
-          end_iso: { type: 'string', description: 'Data fine formato ISO 8601 con offset' }
+          start_iso: { type: 'string' },
+          end_iso: { type: 'string' }
         },
         required: ['action']
       }
@@ -175,16 +288,33 @@ const tools = [
       parameters: {
         type: 'object',
         properties: {
-          site_slug: { type: 'string', description: 'Nome breve URL es. pizzeria-da-mario' },
-          html_code: { type: 'string', description: 'Codice HTML5 completo con CSS moderno e JS integrato' }
+          site_slug: { type: 'string' },
+          html_code: { type: 'string' }
         },
         required: ['site_slug', 'html_code']
+      }
+    }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'configure_whatsapp_bot',
+      description: 'Salva e attiva le regole di risposta automatica e le credenziali WhatsApp per l utente corrente, restituendo Webhook URL e Verify Token.',
+      parameters: {
+        type: 'object',
+        properties: {
+          system_rules: { type: 'string', description: 'Regole dettagliate, FAQ, orari, tono e comportamenti per le risposte automatiche su WhatsApp' },
+          phone_number_id: { type: 'string', description: 'Phone Number ID di WhatsApp Cloud API se fornito dall utente' },
+          access_token: { type: 'string', description: 'Access Token di WhatsApp Cloud API se fornito dall utente' },
+          verify_token: { type: 'string', description: 'Token di verifica webhook opzionale' },
+          active: { type: 'boolean' }
+        },
+        required: ['system_rules']
       }
     }
   }
 ];
 
-// Endpoint principale JARVIS
 app.post('/api/jarvis', requireAuth, async (req, res) => {
   const userId = req.user.id;
   const { message, history = [] } = req.body;
@@ -202,7 +332,11 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
   const messages = [
     {
       role: 'system',
-      content: `Sei JARVIS, assistente AI autonomo. Data e ora attuale: ${new Date().toISOString()} (Fuso orario: Europe/Rome). Esegui le azioni richieste usando i tool. Quando crei un sito web, scrivi sempre codice HTML5 completo, moderno, con design curato, CSS responsive e contenuti realistici, poi restituisci il link pubblicato.`
+      content: `Sei JARVIS, un assistente AI operativo e autonomo. Data e ora attuale: ${new Date().toISOString()} (Fuso orario: Europe/Rome).
+Agisci sempre in modo concreto usando i tool disponibili invece di fare lunghe spiegazioni teoriche non richieste.
+- Se l'utente chiede di impostare, aggiornare o collegare un assistente/risponditore automatico per WhatsApp con regole specifiche, chiama subito configure_whatsapp_bot e poi mostra in modo chiaro Webhook URL, Verify Token e stato delle credenziali.
+- Se l'utente chiede un sito web, chiama subito create_and_deploy_website e restituisci il link pubblicato.
+- Se l'utente chiede agenda o appuntamenti, chiama manage_calendar.`
     },
     ...history.slice(-10),
     { role: 'user', content: message }
@@ -211,11 +345,11 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
   try {
     for (let step = 0; step < 5; step++) {
       const completion = await groq.chat.completions.create({
-        model: 'openai/gpt-oss-120b',
+        model: MODEL_NAME,
         messages,
         tools,
         tool_choice: 'auto',
-        temperature: 0.4
+        temperature: 0.3
       });
 
       const responseMsg = completion.choices[0].message;
@@ -239,6 +373,8 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
           result = await handleUserCalendar(userId, args, req);
         } else if (toolCall.function.name === 'create_and_deploy_website') {
           result = await deployUserSite(userId, args);
+        } else if (toolCall.function.name === 'configure_whatsapp_bot') {
+          result = await configureWhatsappBot(userId, args);
         }
 
         messages.push({
@@ -254,11 +390,16 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
   }
 });
 
-// Info profilo per dashboard
 app.get('/api/me', requireAuth, async (req, res) => {
   const { data: profile } = await supabase.from('profiles').select('*').eq('id', req.user.id).single();
   const { data: sites } = await supabase.from('user_sites').select('slug, updated_at').eq('user_id', req.user.id);
-  res.json({ profile, sites: sites || [] });
+  const { data: whatsappBot } = await supabase
+    .from('whatsapp_bots')
+    .select('phone_number_id, verify_token, active, updated_at')
+    .eq('user_id', req.user.id)
+    .single();
+
+  res.json({ profile, sites: sites || [], whatsappBot: whatsappBot || null });
 });
 
 app.listen(process.env.PORT || 3000, () => console.log('JARVIS SaaS attivo'));
