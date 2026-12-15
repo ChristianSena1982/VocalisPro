@@ -348,7 +348,7 @@ Regole di qualità visiva obbligatorie:
 
   try {
     for (let step = 0; step < 5; step++) {
-      const wantsWebsite = sito|landing|pagina|3d|web/i.test(message);
+      const wantsWebsite = /sito|landing|pagina|3d|web/i.test(message);
 
 const completion = await groq.chat.completions.create({
   model: MODEL_NAME,
