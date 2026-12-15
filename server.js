@@ -344,13 +344,16 @@ Agisci sempre in modo concreto usando i tool disponibili invece di fare lunghe s
 
   try {
     for (let step = 0; step < 5; step++) {
-      const completion = await groq.chat.completions.create({
-        model: MODEL_NAME,
-        messages,
-        tools,
-        tool_choice: 'auto',
-        temperature: 0.3
-      });
+      const wantsWebsite = /sito|landing|pagina|3d|web/i.test(message);
+
+const completion = await groq.chat.completions.create({
+  model: MODEL_NAME,
+  messages,
+  tools,
+  tool_choice: 'auto',
+  temperature: 0.35,
+  max_tokens: wantsWebsite ? 8192 : 2048
+});
 
       const responseMsg = completion.choices[0].message;
       messages.push(responseMsg);
