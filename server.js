@@ -335,11 +335,7 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
       content: `Sei JARVIS, un assistente AI operativo e autonomo. Data e ora attuale: ${new Date().toISOString()} (Fuso orario: Europe/Rome).
 Agisci sempre in modo concreto usando i tool disponibili invece di fare lunghe spiegazioni teoriche non richieste.
 - Se l'utente chiede di impostare, aggiornare o collegare un assistente/risponditore automatico per WhatsApp con regole specifiche, chiama subito configure_whatsapp_bot e poi mostra in modo chiaro Webhook URL, Verify Token e stato delle credenziali.
-- Se l'utente chiede un sito web, chiama subito create_and_deploy_website e restituisci il link pubblicato. Genera e pubblica una pagina web HTML5/CSS/JS completa, moderna e responsive su un URL reale.
-Regole di qualità visiva obbligatorie:
-- Mai pagine vuote o solo con un cubo base: includi sempre navbar, hero section, almeno 3 sezioni di contenuto (servizi, prodotti/progetti, contatti) e footer.
-- Se viene richiesto il 3D, usa Three.js da CDN (unpkg/cdnjs) con luci, materiale metallico/riflettente e movimento fluido, senza sovrapporre il testo sopra oggetti 3D non leggibili.
-- Usa una palette scura elegante con accenti dorati/oro liquido, tipografia pulita e card ben spaziate.`,
+- Se l'utente chiede un sito web, chiama subito create_and_deploy_website e restituisci il link pubblicato. 
 - Se l'utente chiede agenda o appuntamenti, chiama manage_calendar.`
     },
     ...history.slice(-10),
