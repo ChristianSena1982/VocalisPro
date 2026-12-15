@@ -231,7 +231,7 @@ async function handleUserCalendar(userId, args, req) {
 
 // Tool 2: Pubblicazione siti web
 async function deployUserSite(userId, args) {
-  const cleanSlug = `${args.site_slug.toLowerCase().replace(/[^a-z0-9-]/g, '-')}-${userId.slice(0, 5)}`;
+  const cleanSlug = `${String(args.site_slug || 'sito').toLowerCase().replace(/[^a-z0-9-]/g, '-')}-${userId.slice(0, 5)}`;
 
   const { error } = await supabase.from('user_sites').upsert({
     user_id: userId,
@@ -278,6 +278,69 @@ async function configureWhatsappBot(userId, args) {
     verify_token: verifyToken,
     has_credentials: Boolean(finalPhoneId && finalAccessToken)
   };
+}
+
+// Tool 4: Generazione Video AI (via Fal.ai Queue API)
+async function generateUserVideo(args) {
+  if (!process.env.FAL_KEY) {
+    return {
+      status: 'MISSING_API_KEY',
+      instruction: 'Manca FAL_KEY nelle variabili d ambiente di Render. Avvisa l utente.'
+    };
+  }
+
+  const endpoint = 'https://queue.fal.run/fal-ai/minimax/video-01';
+
+  const submitRes = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Key ${process.env.FAL_KEY}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      prompt: args.prompt,
+      prompt_optimizer: true
+    })
+  });
+
+  if (!submitRes.ok) {
+    const errText = await submitRes.text();
+    return { status: 'ERROR', message: `Errore avvio video: ${errText}` };
+  }
+
+  const { request_id } = await submitRes.json();
+
+  for (let i = 0; i < 30; i++) {
+    await new Promise(r => setTimeout(r, 3000));
+
+    const statusRes = await fetch(`${endpoint}/requests/${request_id}/status`, {
+      headers: { 'Authorization': `Key ${process.env.FAL_KEY}` }
+    });
+    const statusData = await statusRes.json();
+
+    if (statusData.status === 'COMPLETED') {
+      const resultRes = await fetch(`${endpoint}/requests/${request_id}`, {
+        headers: { 'Authorization': `Key ${process.env.FAL_KEY}` }
+      });
+      const resultData = await resultRes.json();
+      const videoUrl = resultData?.video?.url;
+
+      if (videoUrl) {
+        return {
+          status: 'VIDEO_READY',
+          video_url: videoUrl,
+          instruction: 'Restituisci esattamente l URL del video nel messaggio così la chat renderizza il player MP4.'
+        };
+      }
+      return { status: 'ERROR', message: 'Render completato ma URL video assente.' };
+    }
+
+    if (statusData.status === 'FAILED') {
+      return { status: 'ERROR', message: 'Generazione video fallita sul motore AI.' };
+    }
+  }
+
+  return { status: 'TIMEOUT', message: 'Il video sta impiegando più del previsto. Riprova con un prompt più breve.' };
 }
 
 const tools = [
@@ -333,6 +396,23 @@ Se viene richiesto il 3D, usa Three.js da CDN con illuminazione, materiali curat
         required: ['system_rules']
       }
     }
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'generate_video',
+      description: 'Genera un video AI cinematografico in formato MP4 partendo da una descrizione dettagliata della scena e restituisce il link diretto al video.',
+      parameters: {
+        type: 'object',
+        properties: {
+          prompt: {
+            type: 'string',
+            description: 'Descrizione dettagliata in inglese della scena, soggetto, movimenti di camera, illuminazione e stile visivo per ottenere la massima qualità.'
+          }
+        },
+        required: ['prompt']
+      }
+    }
   }
 ];
 
@@ -340,15 +420,35 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
   const userId = req.user.id;
   const { message, history = [] } = req.body;
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from('profiles')
     .select('plan, credits')
     .eq('id', userId)
     .single();
 
-  if (!profile || profile.credits <= 0) {
-    return res.status(402).json({ reply: 'Hai esaurito i crediti gratuiti. Attiva il piano Pro per continuare.' });
+  if (profileError || !profile) {
+    return res.status(500).json({ reply: 'Errore lettura profilo utente.' });
   }
+
+  const wantsVideo = /video|clip|reel|animazione/i.test(message || '');
+  const wantsWebsite = /sito|landing|pagina|3d|web/i.test(message || '');
+
+  if (profile.credits <= 0 || (wantsVideo && profile.credits < 10)) {
+    return res.status(402).json({
+      reply: wantsVideo
+        ? 'Per generare un video servono almeno 10 crediti. Controlla il tuo saldo o ricarica il piano.'
+        : 'Hai esaurito i crediti gratuiti. Attiva il piano Pro per continuare.'
+    });
+  }
+
+  const cleanHistory = Array.isArray(history)
+    ? history.slice(-4).map(m => ({
+        role: m.role,
+        content: typeof m.content === 'string' && m.content.length > 1500
+          ? m.content.slice(0, 1500) + '... [troncato]'
+          : m.content
+      }))
+    : [];
 
   const messages = [
     {
@@ -357,48 +457,65 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
 Agisci sempre in modo concreto usando i tool disponibili invece di fare lunghe spiegazioni teoriche non richieste.
 - Se l'utente chiede di impostare, aggiornare o collegare un assistente/risponditore automatico per WhatsApp con regole specifiche, chiama subito configure_whatsapp_bot e poi mostra in modo chiaro Webhook URL, Verify Token e stato delle credenziali.
 - Se l'utente chiede un sito web, chiama subito create_and_deploy_website e restituisci il link pubblicato.
+- Se l'utente chiede di generare un video, chiama subito generate_video e restituisci il link MP4 pronto.
 - Se l'utente chiede agenda o appuntamenti, chiama manage_calendar.`
     },
-    ...history.slice(-10),
-    { role: 'user', content: message }
+    ...cleanHistory,
+    { role: 'user', content: String(message || '').slice(0, 4000) }
   ];
 
-  const wantsWebsite = /sito|landing|pagina|3d|web/i.test(message);
+  let creditCost = 1;
 
   try {
-    for (let step = 0; step < 5; step++) {
+    for (let step = 0; step < 4; step++) {
       const completion = await groq.chat.completions.create({
         model: MODEL_NAME,
         messages,
         tools,
         tool_choice: 'auto',
         temperature: 0.35,
-        max_tokens: wantsWebsite ? 8192 : 2048
+        max_tokens: wantsWebsite ? 4096 : 1200
       });
 
-      const responseMsg = completion.choices[0].message;
+      const responseMsg = completion.choices?.[0]?.message;
+      if (!responseMsg) {
+        return res.status(500).json({ reply: 'Risposta vuota dal modello AI.' });
+      }
+
       messages.push(responseMsg);
 
       if (!responseMsg.tool_calls || responseMsg.tool_calls.length === 0) {
-        const newCredits = profile.credits - 1;
+        const newCredits = Math.max(0, profile.credits - creditCost);
         await supabase.from('profiles').update({ credits: newCredits }).eq('id', userId);
         return res.json({
-          reply: responseMsg.content,
+          reply: responseMsg.content || 'Fatto.',
           auth_url: req.authUrl || null,
           credits: newCredits
         });
       }
 
       for (const toolCall of responseMsg.tool_calls) {
-        const args = JSON.parse(toolCall.function.arguments);
-        let result;
+        let args = {};
+        try {
+          args = JSON.parse(toolCall.function.arguments || '{}');
+        } catch {
+          args = {};
+        }
 
+        let result;
         if (toolCall.function.name === 'manage_calendar') {
           result = await handleUserCalendar(userId, args, req);
         } else if (toolCall.function.name === 'create_and_deploy_website') {
           result = await deployUserSite(userId, args);
         } else if (toolCall.function.name === 'configure_whatsapp_bot') {
           result = await configureWhatsappBot(userId, args);
+        } else if (toolCall.function.name === 'generate_video') {
+          result = await generateUserVideo(args);
+          if (result.status === 'VIDEO_READY') {
+            creditCost = 10;
+          }
+        } else {
+          result = { status: 'UNKNOWN_TOOL' };
         }
 
         messages.push({
@@ -408,8 +525,12 @@ Agisci sempre in modo concreto usando i tool disponibili invece di fare lunghe s
         });
       }
     }
-    res.json({ reply: 'Azione completata.' });
+
+    const newCredits = Math.max(0, profile.credits - creditCost);
+    await supabase.from('profiles').update({ credits: newCredits }).eq('id', userId);
+    res.json({ reply: 'Azione completata.', credits: newCredits });
   } catch (err) {
+    console.error('Errore /api/jarvis:', err);
     res.status(500).json({ reply: 'Errore elaborazione: ' + err.message });
   }
 });
