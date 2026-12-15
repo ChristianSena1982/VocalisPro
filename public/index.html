@@ -60,6 +60,25 @@
         <button onclick="sendMessage()">Invia</button>
       </div>
     </div>
+    <!-- Riquadro Servizi Attivi -->
+<section id="active-services-box" style="border:1px solid #333; border-radius:12px; padding:16px; margin-bottom:16px; background:#141418;">
+  <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+    <strong>Servizi attivi</strong>
+    <button id="btn-toggle-rules" type="button" style="padding:6px 12px; border-radius:8px; cursor:pointer;">Aggiorna regole</button>
+  </div>
+
+  <div id="services-summary" style="margin-top:10px; font-size:14px; color:#ccc;">
+    Caricamento stato servizi...
+  </div>
+
+  <div id="rules-editor" style="display:none; margin-top:12px;">
+    <textarea id="rules-textarea" rows="5" style="width:100%; padding:10px; border-radius:8px; background:#0d0d10; color:#fff; border:1px solid #444;" placeholder="Scrivi qui le regole del bot WhatsApp..."></textarea>
+    <div style="margin-top:8px; display:flex; gap:8px;">
+      <button id="btn-save-rules" type="button" style="padding:8px 14px; border-radius:8px; cursor:pointer;">Salva regole</button>
+      <span id="rules-status" style="align-self:center; font-size:13px;"></span>
+    </div>
+  </div>
+</section>
   </div>
 
   <script>
