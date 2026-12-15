@@ -5,17 +5,27 @@ import { google } from 'googleapis';
 
 const app = express();
 app.use(express.json({ limit: '5mb' }));
+
+// Normalizza eventuali doppi slash nelle richieste in ingresso
+app.use((req, res, next) => {
+  if (req.url.includes('//')) {
+    req.url = req.url.replace(/\/{2,}/g, '/');
+  }
+  next();
+});
+
 app.use(express.static('public'));
 
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 const MODEL_NAME = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+const BASE_URL = (process.env.BASE_URL || '').replace(/\/+$/, '');
 
 function getOAuthClient() {
   return new google.auth.OAuth2(
     process.env.GOOGLE_CLIENT_ID,
     process.env.GOOGLE_CLIENT_SECRET,
-    `${process.env.BASE_URL}/api/oauth/google/callback`
+    `${BASE_URL}/api/oauth/google/callback`
   );
 }
 
@@ -232,7 +242,7 @@ async function deployUserSite(userId, args) {
 
   if (error) return { status: 'ERROR', message: error.message };
 
-  const liveUrl = `${process.env.BASE_URL}/s/${cleanSlug}`;
+  const liveUrl = `${BASE_URL}/s/${cleanSlug}`;
   return { status: 'DEPLOYED', live_url: liveUrl };
 }
 
@@ -240,10 +250,19 @@ async function deployUserSite(userId, args) {
 async function configureWhatsappBot(userId, args) {
   const verifyToken = args.verify_token || 'jarvis_verify_token';
 
+  const { data: existingBot } = await supabase
+    .from('whatsapp_bots')
+    .select('phone_number_id, access_token')
+    .eq('user_id', userId)
+    .single();
+
+  const finalPhoneId = args.phone_number_id || existingBot?.phone_number_id || null;
+  const finalAccessToken = args.access_token || existingBot?.access_token || null;
+
   const { error } = await supabase.from('whatsapp_bots').upsert({
     user_id: userId,
-    phone_number_id: args.phone_number_id || null,
-    access_token: args.access_token || null,
+    phone_number_id: finalPhoneId,
+    access_token: finalAccessToken,
     verify_token: verifyToken,
     system_rules: args.system_rules,
     active: args.active !== undefined ? args.active : true,
@@ -252,12 +271,12 @@ async function configureWhatsappBot(userId, args) {
 
   if (error) return { status: 'ERROR', message: error.message };
 
-  const webhookUrl = `${process.env.BASE_URL}/api/whatsapp/webhook/${userId}`;
+  const webhookUrl = `${BASE_URL}/api/whatsapp/webhook/${userId}`;
   return {
     status: 'CONFIGURED',
     webhook_url: webhookUrl,
     verify_token: verifyToken,
-    has_credentials: Boolean(args.phone_number_id && args.access_token)
+    has_credentials: Boolean(finalPhoneId && finalAccessToken)
   };
 }
 
@@ -284,7 +303,9 @@ const tools = [
     type: 'function',
     function: {
       name: 'create_and_deploy_website',
-      description: 'Scrive il codice HTML/CSS/JS completo e responsive di un sito web e lo pubblica online su un URL reale.',
+      description: `Genera e pubblica una pagina web HTML5/CSS/JS completa, moderna e responsive su un URL reale.
+Includi sempre navbar, hero, sezioni di contenuto ben strutturate (servizi, progetti/prodotti, contatti) e footer.
+Se viene richiesto il 3D, usa Three.js da CDN con illuminazione, materiali curati e movimento fluido, evitando sovrapposizioni che rendano il testo illeggibile.`,
       parameters: {
         type: 'object',
         properties: {
@@ -335,25 +356,25 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
       content: `Sei JARVIS, un assistente AI operativo e autonomo. Data e ora attuale: ${new Date().toISOString()} (Fuso orario: Europe/Rome).
 Agisci sempre in modo concreto usando i tool disponibili invece di fare lunghe spiegazioni teoriche non richieste.
 - Se l'utente chiede di impostare, aggiornare o collegare un assistente/risponditore automatico per WhatsApp con regole specifiche, chiama subito configure_whatsapp_bot e poi mostra in modo chiaro Webhook URL, Verify Token e stato delle credenziali.
-- Se l'utente chiede un sito web, chiama subito create_and_deploy_website e restituisci il link pubblicato. 
+- Se l'utente chiede un sito web, chiama subito create_and_deploy_website e restituisci il link pubblicato.
 - Se l'utente chiede agenda o appuntamenti, chiama manage_calendar.`
     },
     ...history.slice(-10),
     { role: 'user', content: message }
   ];
 
+  const wantsWebsite = /sito|landing|pagina|3d|web/i.test(message);
+
   try {
     for (let step = 0; step < 5; step++) {
-      const wantsWebsite = /sito|landing|pagina|3d|web/i.test(message);
-
-const completion = await groq.chat.completions.create({
-  model: MODEL_NAME,
-  messages,
-  tools,
-  tool_choice: 'auto',
-  temperature: 0.35,
-  max_tokens: wantsWebsite ? 8192 : 2048
-});
+      const completion = await groq.chat.completions.create({
+        model: MODEL_NAME,
+        messages,
+        tools,
+        tool_choice: 'auto',
+        temperature: 0.35,
+        max_tokens: wantsWebsite ? 8192 : 2048
+      });
 
       const responseMsg = completion.choices[0].message;
       messages.push(responseMsg);
@@ -398,7 +419,7 @@ app.get('/api/me', requireAuth, async (req, res) => {
   const { data: sites } = await supabase.from('user_sites').select('slug, updated_at').eq('user_id', req.user.id);
   const { data: whatsappBot } = await supabase
     .from('whatsapp_bots')
-    .select('phone_number_id, verify_token, active, updated_at')
+    .select('phone_number_id, verify_token, system_rules, active, updated_at')
     .eq('user_id', req.user.id)
     .single();
 
