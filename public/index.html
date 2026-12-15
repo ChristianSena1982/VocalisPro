@@ -83,12 +83,12 @@
       </section>
 
       <div id="chat-box" class="chat-box">
-        <div class="msg bot">Ciao! Dimmi cosa fare: posso collegare la tua agenda Google, fissare appuntamenti, creare e mettere online un sito web o configurare il tuo assistente WhatsApp.</div>
+        <div class="msg bot">Ciao! Dimmi cosa fare: posso collegare la tua agenda Google, fissare appuntamenti, creare e mettere online un sito web, configurare il tuo assistente WhatsApp o generare video AI.</div>
       </div>
 
       <div class="controls">
         <button class="secondary" id="mic-btn" onclick="startVoice()">🎤</button>
-        <input type="text" id="prompt-input" placeholder="Es: Collega l'agenda / Crea un sito per una palestra..." onkeydown="if(event.key==='Enter') sendMessage()" />
+        <input type="text" id="prompt-input" placeholder="Es: Genera un video promozionale / Crea un sito / Collega l'agenda..." onkeydown="if(event.key==='Enter') sendMessage()" />
         <button onclick="sendMessage()">Invia</button>
       </div>
     </div>
@@ -240,7 +240,35 @@
       const box = document.getElementById('chat-box');
       const div = document.createElement('div');
       div.className = `msg ${cls}`;
-      div.textContent = text;
+
+      const mp4Match = text.match(/https?:\/\/[^\s"'<>]+\.mp4[^\s"'<>]*/i);
+      const cleanText = mp4Match ? text.replace(mp4Match[0], '').trim() : text;
+
+      if (cleanText) {
+        const p = document.createElement('div');
+        p.textContent = cleanText;
+        div.appendChild(p);
+      }
+
+      if (mp4Match) {
+        const video = document.createElement('video');
+        video.src = mp4Match[0];
+        video.controls = true;
+        video.autoplay = true;
+        video.loop = true;
+        video.muted = true;
+        video.playsInline = true;
+        video.style.cssText = 'width:100%; max-width:460px; border-radius:10px; margin-top:10px; display:block;';
+        div.appendChild(video);
+
+        const dl = document.createElement('a');
+        dl.href = mp4Match[0];
+        dl.target = '_blank';
+        dl.className = 'auth-link';
+        dl.textContent = 'Scarica Video MP4';
+        div.appendChild(dl);
+      }
+
       if (authUrl) {
         const a = document.createElement('a');
         a.href = authUrl;
@@ -250,6 +278,7 @@
         div.appendChild(document.createElement('br'));
         div.appendChild(a);
       }
+
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
     }
