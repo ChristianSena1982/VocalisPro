@@ -211,7 +211,7 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
   try {
     for (let step = 0; step < 5; step++) {
       const completion = await groq.chat.completions.create({
-        model: 'llama-3.3-70b-versatile',
+        model: 'openai/gpt-oss-120b',
         messages,
         tools,
         tool_choice: 'auto',
