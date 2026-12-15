@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JARVIS AI — Assistente Autonomo</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0a0a0c; color: #f5f5f7; display: flex; justify-content: center; min-height: 100vh; }
+    .container { width: 100%; max-width: 760px; padding: 24px; display: flex; flex-direction: column; }
+    .card { background: #141418; border: 1px solid #2a2a32; border-radius: 14px; padding: 24px; }
+    h1 { color: #eab308; margin-top: 0; letter-spacing: 1px; }
+    input { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #333; background: #1c1c22; color: #fff; }
+    button { padding: 12px 18px; border-radius: 8px; border: none; background: #eab308; color: #000; font-weight: 700; cursor: pointer; }
+    button.secondary { background: #27272f; color: #fff; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .chat-box { flex: 1; min-height: 380px; max-height: 55vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+    .msg { padding: 12px 16px; border-radius: 12px; max-width: 85%; line-height: 1.5; white-space: pre-wrap; }
+    .user { background: #eab308; color: #000; align-self: flex-end; font-weight: 500; }
+    .bot { background: #1e1e26; border: 1px solid #2e2e38; align-self: flex-start; }
+    .controls { display: flex; gap: 8px; }
+    .controls input { margin: 0; flex: 1; }
+    .auth-link { display: inline-block; margin-top: 8px; padding: 8px 14px; background: #2563eb; color: #fff; text-decoration: none; border-radius: 6px; font-weight: 600; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- SCHERMATA LOGIN / REGISTRAZIONE -->
+    <div id="auth-view" class="card">
+      <h1>JARVIS // ACCESSO</h1>
+      <p>Accedi o crea il tuo account gratuito (15 comandi inclusi).</p>
+      <input type="email" id="email" placeholder="La tua email" />
+      <input type="password" id="password" placeholder="Password (min. 6 caratteri)" />
+      <div style="display:flex; gap:10px; margin-top:12px;">
+        <button onclick="login()">Accedi</button>
+        <button class="secondary" onclick="signup()">Registrati Gratis</button>
+      </div>
+      <p id="auth-msg" style="color:#eab308;"></p>
+    </div>
+
+    <!-- SCHERMATA PRINCIPALE JARVIS -->
+    <div id="app-view" class="card hidden">
+      <div class="topbar">
+        <div>
+          <strong style="color:#eab308;">JARVIS AI</strong> ·
+          <span id="credits-badge">Crediti: --</span>
+        </div>
+        <button class="secondary" onclick="logout()">Esci</button>
+      </div>
+
+      <div id="chat-box" class="chat-box">
+        <div class="msg bot">Ciao! Dimmi cosa fare: posso collegare la tua agenda Google, fissare appuntamenti o creare e mettere online un sito web per te.</div>
+      </div>
+
+      <div class="controls">
+        <button class="secondary" id="mic-btn" onclick="startVoice()">🎤</button>
+        <input type="text" id="prompt-input" placeholder="Es: Collega l'agenda / Crea un sito per una palestra..." onkeydown="if(event.key==='Enter') sendMessage()" />
+        <button onclick="sendMessage()">Invia</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let sb, sessionToken = null, history = [];
+
+    async function init() {
+      const cfg = await fetch('/api/config').then(r => r.json());
+      sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+
+      const { data: { session } } = await sb.auth.getSession();
+      if (session) onAuthenticated(session);
+    }
+
+    async function signup() {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const { error } = await sb.auth.signUp({ email, password });
+      document.getElementById('auth-msg').innerText = error ? error.message : 'Account creato! Ora clicca Accedi (o conferma l\'email se richiesto).';
+    }
+
+    async function login() {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) return document.getElementById('auth-msg').innerText = error.message;
+      onAuthenticated(data.session);
+    }
+
+    async function logout() {
+      await sb.auth.signOut();
+      location.reload();
+    }
+
+    async function onAuthenticated(session) {
+      sessionToken = session.access_token;
+      document.getElementById('auth-view').classList.add('hidden');
+      document.getElementById('app-view').classList.remove('hidden');
+
+      const me = await fetch('/api/me', { headers: { Authorization: `Bearer ${sessionToken}` } }).then(r => r.json());
+      if (me.profile) document.getElementById('credits-badge').innerText = `Piano: ${me.profile.plan.toUpperCase()} | Crediti: ${me.profile.credits}`;
+    }
+
+    function appendMsg(text, cls, authUrl = null) {
+      const box = document.getElementById('chat-box');
+      const div = document.createElement('div');
+      div.className = `msg ${cls}`;
+      div.textContent = text;
+      if (authUrl) {
+        const a = document.createElement('a');
+        a.href = authUrl;
+        a.target = '_blank';
+        a.className = 'auth-link';
+        a.textContent = 'Collega Google Calendar ora';
+        div.appendChild(document.createElement('br'));
+        div.appendChild(a);
+      }
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('prompt-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      input.value = '';
+      appendMsg(text, 'user');
+
+      const res = await fetch('/api/jarvis', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${sessionToken}`
+        },
+        body: JSON.stringify({ message: text, history })
+      });
+
+      const data = await res.json();
+      appendMsg(data.reply, 'bot', data.auth_url);
+      if (data.credits !== undefined) document.getElementById('credits-badge').innerText = `Crediti: ${data.credits}`;
+
+      history.push({ role: 'user', content: text }, { role: 'assistant', content: data.reply });
+      speak(data.reply);
+    }
+
+    function startVoice() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) return alert('Browser non supporta il microfono vocale');
+      const rec = new SpeechRecognition();
+      rec.lang = 'it-IT';
+      rec.onresult = (e) => {
+        document.getElementById('prompt-input').value = e.results[0][0].transcript;
+        sendMessage();
+      };
+      rec.start();
+    }
+
+    function speak(text) {
+      if (!('speechSynthesis' in window)) return;
+      const clean = text.replace(/https?:\/\/\S+/g, 'il link indicato');
+      const u = new SpeechSynthesisUtterance(clean);
+      u.lang = 'it-IT';
+      speechSynthesis.speak(u);
+    }
+
+    init();
+  </script>
+</body>
+</html>
