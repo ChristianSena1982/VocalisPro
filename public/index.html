@@ -3,119 +3,296 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JARVIS AI — Assistente Autonomo</title>
+  <title>JARVIS Social Suite — AI Social Media Manager</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #0a0a0c; color: #f5f5f7; display: flex; justify-content: center; min-height: 100vh; }
-    .container { width: 100%; max-width: 760px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
-    .card { background: #141418; border: 1px solid #2a2a32; border-radius: 14px; padding: 24px; }
-    h1 { color: #eab308; margin-top: 0; letter-spacing: 1px; }
-    input, textarea { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: 1px solid #333; background: #1c1c22; color: #fff; }
-    button { padding: 12px 18px; border-radius: 8px; border: none; background: #eab308; color: #000; font-weight: 700; cursor: pointer; }
-    button.secondary { background: #27272f; color: #fff; }
-    button.small { padding: 7px 12px; font-size: 13px; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
-    .chat-box { flex: 1; min-height: 360px; max-height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
-    .msg { padding: 12px 16px; border-radius: 12px; max-width: 85%; line-height: 1.5; white-space: pre-wrap; }
-    .user { background: #eab308; color: #000; align-self: flex-end; font-weight: 500; }
-    .bot { background: #1e1e26; border: 1px solid #2e2e38; align-self: flex-start; }
-    .controls { display: flex; gap: 8px; }
-    .controls input { margin: 0; flex: 1; }
-    .auth-link { display: inline-block; margin-top: 8px; padding: 8px 14px; background: #2563eb; color: #fff; text-decoration: none; border-radius: 6px; font-weight: 600; }
-    .hidden { display: none; }
-    .services-box { border: 1px solid #2a2a32; border-radius: 14px; padding: 18px; background: #141418; }
-    .services-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-    .services-summary { margin-top: 12px; font-size: 14px; color: #d4d4d8; line-height: 1.6; }
-    .services-summary a { color: #eab308; text-decoration: none; }
-    .services-summary a:hover { text-decoration: underline; }
-    .muted-small { font-size: 12px; color: #a1a1aa; word-break: break-all; }
-    .editor-actions { margin-top: 8px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    :root {
+      --bg: #0b0d12;
+      --panel: #131722;
+      --panel-2: #1a2030;
+      --border: #262f45;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.14);
+      --green: #10b981;
+      --blue: #3b82f6;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .hidden { display: none !important; }
+
+    /* AUTH */
+    .auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .auth-card { width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 32px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: 0.4px; margin-bottom: 8px; }
+    .brand span { color: var(--accent); }
+    input, textarea, select {
+      width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-size: 14px; outline: none;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+    button {
+      padding: 10px 16px; border-radius: 10px; border: none; background: var(--accent); color: #09090b;
+      font-weight: 700; font-size: 14px; cursor: pointer; transition: opacity .15s;
+    }
+    button:hover { opacity: 0.92; }
+    button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    button.small { padding: 7px 12px; font-size: 12.5px; }
+
+    /* LAYOUT */
+    .app-shell { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+    .sidebar {
+      background: var(--panel); border-right: 1px solid var(--border); padding: 22px 16px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent; color: var(--muted);
+      padding: 11px 14px; border-radius: 10px; font-weight: 600; display: flex; align-items: center; gap: 10px;
+    }
+    .nav-btn.active, .nav-btn:hover { background: var(--accent-soft); color: var(--accent); }
+    .sidebar-footer { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+
+    .main { padding: 28px; overflow-y: auto; max-width: 1160px; width: 100%; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; gap: 12px; flex-wrap: wrap; }
+    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--panel-2); border: 1px solid var(--border); }
+    .pill.ok { color: var(--green); border-color: rgba(16,185,129,.35); background: rgba(16,185,129,.08); }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+    .kpi-value { font-size: 28px; font-weight: 800; margin: 6px 0 4px; color: var(--text); }
+    .muted { color: var(--muted); font-size: 13px; }
+    label { display: block; font-size: 12.5px; color: var(--muted); margin: 12px 0 5px; font-weight: 600; }
+
+    /* CHAT */
+    .chat-box {
+      height: 56vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+      padding: 16px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px;
+    }
+    .msg { padding: 12px 15px; border-radius: 12px; max-width: 82%; line-height: 1.5; white-space: pre-wrap; font-size: 14px; }
+    .msg.user { background: var(--accent); color: #09090b; align-self: flex-end; font-weight: 500; }
+    .msg.bot { background: var(--panel-2); border: 1px solid var(--border); align-self: flex-start; }
+
+    .tip-item { padding: 12px; background: var(--panel-2); border-radius: 10px; border-left: 3px solid var(--accent); margin-bottom: 10px; font-size: 13.5px; line-height: 1.45; }
+    @media (max-width: 860px) {
+      .app-shell { grid-template-columns: 1fr; }
+      .sidebar { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); padding: 10px; }
+      .sidebar-footer { display: none; }
+      .nav-btn { width: auto; white-space: nowrap; }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <!-- SCHERMATA LOGIN / REGISTRAZIONE -->
-    <div id="auth-view" class="card">
-      <h1>JARVIS // ACCESSO</h1>
-      <p>Accedi o crea il tuo account gratuito (15 comandi inclusi).</p>
-      <input type="email" id="email" placeholder="La tua email" />
-      <input type="password" id="password" placeholder="Password (min. 6 caratteri)" />
-      <div style="display:flex; gap:10px; margin-top:12px;">
-        <button onclick="login()">Accedi</button>
-        <button class="secondary" onclick="signup()">Registrati Gratis</button>
-      </div>
-      <p id="auth-msg" style="color:#eab308;"></p>
-    </div>
 
-    <!-- SCHERMATA PRINCIPALE JARVIS -->
-    <div id="app-view" class="card hidden">
+  <!-- SCHERMATA DI ACCESSO -->
+  <div id="auth-view" class="auth-wrap">
+    <div class="auth-card">
+      <div class="brand">⚡ <span>JARVIS</span> Social Suite</div>
+      <p class="muted" style="margin-top:0;">Gestisci WhatsApp, Email, Social, risposte automatiche e Ads da un'unica dashboard.</p>
+      <label for="email">Email</label>
+      <input type="email" id="email" placeholder="nome@azienda.it" />
+      <label for="password">Password</label>
+      <input type="password" id="password" placeholder="Minimo 6 caratteri" />
+      <div style="display:flex; gap:10px; margin-top:16px;">
+        <button onclick="login()" style="flex:1;">Accedi</button>
+        <button class="secondary" onclick="signup()" style="flex:1;">Registrati</button>
+      </div>
+      <p id="auth-msg" style="color:var(--accent); font-size:13px; margin-bottom:0;"></p>
+    </div>
+  </div>
+
+  <!-- DASHBOARD PRINCIPALE -->
+  <div id="app-view" class="app-shell hidden">
+    <aside class="sidebar">
+      <div class="brand" style="padding: 4px 10px 16px;">⚡ <span>JARVIS</span> SMM</div>
+      <button class="nav-btn active" onclick="showTab('dashboard', this)">📊 Dashboard</button>
+      <button class="nav-btn" onclick="showTab('channels', this)">🔌 Canali Collegati</button>
+      <button class="nav-btn" onclick="showTab('rules', this)">🤖 Regole Auto-Reply</button>
+      <button class="nav-btn" onclick="showTab('ads', this)">🚀 Ads & Crescita</button>
+      <button class="nav-btn" onclick="showTab('assistant', this)">💬 Assistente AI</button>
+
+      <div class="sidebar-footer">
+        <div id="user-email-label" style="margin-bottom:8px; word-break:break-all;"></div>
+        <button class="secondary small" onclick="logout()" style="width:100%;">Esci</button>
+      </div>
+    </aside>
+
+    <main class="main">
       <div class="topbar">
         <div>
-          <strong style="color:#eab308;">JARVIS AI</strong> ·
-          <span id="credits-badge">Crediti: --</span>
+          <h2 id="page-title" style="margin:0;">Dashboard Social Media Manager</h2>
+          <div class="muted">Controllo centrale delle automazioni multi-canale</div>
         </div>
-        <button class="secondary" onclick="logout()">Esci</button>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <span class="pill ok" id="credits-badge">Crediti: --</span>
+          <span class="pill" id="plan-badge">Piano: FREE</span>
+        </div>
       </div>
 
-      <!-- RIQUADRO SERVIZI ATTIVI -->
-      <section id="active-services-box" class="services-box" style="margin-bottom: 18px;">
-        <div class="services-header">
-          <strong>Servizi attivi</strong>
-          <button id="btn-toggle-rules" class="secondary small" type="button">Aggiorna regole</button>
+      <!-- TAB 1: DASHBOARD -->
+      <section id="tab-dashboard">
+        <div class="grid-3">
+          <div class="card">
+            <div class="muted">Canali Attivi</div>
+            <div class="kpi-value" id="kpi-channels">0</div>
+            <div class="muted">WhatsApp, Email e Social</div>
+          </div>
+          <div class="card">
+            <div class="muted">Regole Configurate</div>
+            <div class="kpi-value" id="kpi-rules">0</div>
+            <div class="muted">Risposte automatiche AI</div>
+          </div>
+          <div class="card">
+            <div class="muted">Campagne Ads</div>
+            <div class="kpi-value" id="kpi-ads">0</div>
+            <div class="muted">Bozze pronte al lancio</div>
+          </div>
         </div>
 
-        <div id="services-summary" class="services-summary">
-          Caricamento stato servizi...
-        </div>
-
-        <div id="rules-editor" class="hidden" style="margin-top: 12px;">
-          <textarea
-            id="rules-textarea"
-            rows="5"
-            placeholder="Scrivi qui le regole del bot WhatsApp..."
-          ></textarea>
-          <div class="editor-actions">
-            <button id="btn-save-rules" class="small" type="button">Salva regole</button>
-            <span id="rules-status" style="font-size: 13px; color: #eab308;"></span>
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-top:0;">Stato rapido dei canali</h3>
+            <div id="dashboard-channels-list" class="muted">Caricamento...</div>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">Azioni rapide</h3>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <button onclick="showTab('channels')">Collega un nuovo canale (WhatsApp / Email / Social)</button>
+              <button class="secondary" onclick="showTab('rules')">Imposta regole di risposta per piattaforma</button>
+              <button class="secondary" onclick="showTab('ads')">Crea bozza campagna Ads & leggi consigli crescita</button>
+            </div>
           </div>
         </div>
       </section>
 
-      <div id="chat-box" class="chat-box">
-        <div class="msg bot">Ciao! Dimmi cosa fare: posso collegare la tua agenda Google, fissare appuntamenti, creare e mettere online un sito web, configurare il tuo assistente WhatsApp o generare video AI.</div>
-      </div>
+      <!-- TAB 2: CANALI -->
+      <section id="tab-channels" class="hidden">
+        <div class="grid-2" id="channels-grid"></div>
+      </section>
 
-      <div class="controls">
-        <button class="secondary" id="mic-btn" onclick="startVoice()">🎤</button>
-        <input type="text" id="prompt-input" placeholder="Es: Genera un video promozionale / Crea un sito / Collega l'agenda..." onkeydown="if(event.key==='Enter') sendMessage()" />
-        <button onclick="sendMessage()">Invia</button>
-      </div>
-    </div>
+      <!-- TAB 3: REGOLE DI RISPOSTA -->
+      <section id="tab-rules" class="hidden">
+        <div class="card">
+          <h3 style="margin-top:0;">Regole di risposta automatica per piattaforma</h3>
+          <div class="grid-2">
+            <div>
+              <label for="rule-platform">Piattaforma</label>
+              <select id="rule-platform" onchange="loadRuleIntoEditor()">
+                <option value="whatsapp">WhatsApp Business</option>
+                <option value="email">Email (Assistenza / Lead)</option>
+                <option value="instagram">Instagram DM & Commenti</option>
+                <option value="facebook">Facebook Messenger</option>
+                <option value="tiktok">TikTok Messaggi</option>
+                <option value="linkedin">LinkedIn Messaggi</option>
+              </select>
+            </div>
+            <div>
+              <label for="rule-tone">Tono di voce</label>
+              <select id="rule-tone">
+                <option value="professionale">Professionale e chiaro</option>
+                <option value="amichevole">Amichevole e diretto</option>
+                <option value="vendita">Orientato alla conversione / vendita</option>
+                <option value="supporto">Supporto clienti empatico</option>
+              </select>
+            </div>
+          </div>
+
+          <label for="rule-keywords">Parole chiave trigger (separate da virgola)</label>
+          <input id="rule-keywords" placeholder="es. prezzo, orari, preventivo, prenotazione, spedizione" />
+
+          <label for="rule-text">Istruzioni dettagliate per l'AI</label>
+          <textarea id="rule-text" rows="7" placeholder="Descrivi cosa vendi, orari, listino indicativo, link prenotazione e come rispondere a domande frequenti..."></textarea>
+
+          <div style="display:flex; gap:10px; align-items:center; margin-top:14px;">
+            <button onclick="savePlatformRule()">Salva regole su Supabase</button>
+            <span id="rule-status" class="muted"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: ADS & CRESCITA -->
+      <section id="tab-ads" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-top:0;">Crea bozza campagna Ads</h3>
+            <label>Nome campagna</label>
+            <input id="ad-name" placeholder="es. Promo Primavera - Lead Locali" />
+            <div class="grid-2">
+              <div>
+                <label>Piattaforma</label>
+                <select id="ad-platform">
+                  <option value="meta">Meta Ads (IG + FB)</option>
+                  <option value="tiktok">TikTok Ads</option>
+                  <option value="google">Google Search / YouTube</option>
+                  <option value="linkedin">LinkedIn Ads</option>
+                </select>
+              </div>
+              <div>
+                <label>Budget giornaliero (€)</label>
+                <input id="ad-budget" type="number" value="15" min="1" />
+              </div>
+            </div>
+            <label>Obiettivo</label>
+            <select id="ad-objective">
+              <option value="Messaggi WhatsApp / DM">Messaggi WhatsApp / DM</option>
+              <option value="Generazione Contatti (Lead)">Generazione Contatti (Lead)</option>
+              <option value="Copertura e Nuovi Follower">Copertura e Nuovi Follower</option>
+              <option value="Vendite Sito Web">Vendite Sito Web</option>
+            </select>
+            <label>Pubblico target</label>
+            <input id="ad-audience" placeholder="es. 25-50 anni, raggio 15 km, interessati a..." />
+            <label>Testo annuncio (Copy)</label>
+            <textarea id="ad-copy" rows="4" placeholder="Hook iniziale + beneficio + call to action..."></textarea>
+            <button onclick="saveAdCampaign()" style="margin-top:12px;">Salva bozza campagna</button>
+            <span id="ad-status" class="muted" style="margin-left:10px;"></span>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0;">Consigli per aumentare fan e visibilità</h3>
+            <div class="tip-item"><strong>Regola dei primi 3 secondi:</strong> nei Reel e TikTok apri sempre con un problema concreto o una promessa chiara a schermo.</div>
+            <div class="tip-item"><strong>Commento → DM automatico:</strong> invita a commentare una parola chiave (es. “INFO”) e fai rispondere il bot con il link diretto.</div>
+            <div class="tip-item"><strong>Frequenza costante:</strong> pubblica 3–4 contenuti brevi a settimana (1 educativo, 1 dietro le quinte, 1 caso reale/recensione, 1 offerta).</div>
+            <div class="tip-item"><strong>Ripartisci le Ads:</strong> testa sempre almeno 2 creatività diverse con budget ridotto per 5 giorni prima di scalare quella con costo per messaggio più basso.</div>
+            <h4 style="margin:18px 0 8px;">Campagne salvate</h4>
+            <div id="ads-list" class="muted">Nessuna campagna salvata.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: ASSISTENTE AI -->
+      <section id="tab-assistant" class="hidden">
+        <div class="card">
+          <div id="chat-box" class="chat-box">
+            <div class="msg bot">Ciao! Sono JARVIS. Posso creare copy per le tue campagne Ads, aggiornare le regole WhatsApp, generare video promozionali MP4, pubblicare landing page o collegare Google Calendar.</div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="secondary" onclick="startVoice()">🎤</button>
+            <input id="prompt-input" placeholder="Es: Scrivimi 3 hook per un Reel / Aggiorna le regole WhatsApp..." onkeydown="if(event.key==='Enter') sendMessage()" />
+            <button onclick="sendMessage()">Invia</button>
+          </div>
+        </div>
+      </section>
+    </main>
   </div>
 
   <script>
-    let sb, sessionToken = null, currentUserId = null, currentPlan = null, history = [];
+    const PLATFORMS = [
+      { id: 'whatsapp', name: 'WhatsApp Business', fieldLabel: 'Phone Number ID', desc: 'Risposte automatiche ai clienti su WhatsApp Cloud API.' },
+      { id: 'email', name: 'Email (SMTP / IMAP)', fieldLabel: 'Indirizzo Email mittente', desc: 'Auto-risposta a richieste informazioni e lead in ingresso.' },
+      { id: 'instagram', name: 'Instagram DM', fieldLabel: 'Instagram Account ID', desc: 'Automazione risposte per messaggi diretti e commenti.' },
+      { id: 'facebook', name: 'Facebook Messenger', fieldLabel: 'Page ID', desc: 'Gestione automatica inbox pagina Facebook.' },
+      { id: 'tiktok', name: 'TikTok Business', fieldLabel: 'TikTok Account ID', desc: 'Risposte ai messaggi e acquisizione lead da video.' },
+      { id: 'linkedin', name: 'LinkedIn', fieldLabel: 'Organization ID', desc: 'Gestione messaggi B2B e richieste di contatto.' }
+    ];
 
-    const btnToggleRules = document.getElementById('btn-toggle-rules');
-    const rulesEditor = document.getElementById('rules-editor');
-    const rulesTextarea = document.getElementById('rules-textarea');
-    const btnSaveRules = document.getElementById('btn-save-rules');
-    const rulesStatus = document.getElementById('rules-status');
-    const servicesSummary = document.getElementById('services-summary');
-
-    function updateCreditsBadge(credits) {
-      if (credits === undefined) return;
-      const badge = document.getElementById('credits-badge');
-      badge.innerText = currentPlan
-        ? `Piano: ${currentPlan.toUpperCase()} | Crediti: ${credits}`
-        : `Crediti: ${credits}`;
-    }
+    let sb, sessionToken = null, currentUserId = null, history = [];
+    let state = { channels: [], rules: [], ads: [] };
 
     async function init() {
       const cfg = await fetch('/api/config').then(r => r.json());
       sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
-
       const { data: { session } } = await sb.auth.getSession();
       if (session) onAuthenticated(session);
     }
@@ -124,7 +301,7 @@
       const email = document.getElementById('email').value;
       const password = document.getElementById('password').value;
       const { error } = await sb.auth.signUp({ email, password });
-      document.getElementById('auth-msg').innerText = error ? error.message : 'Account creato! Ora clicca Accedi (o conferma l\'email se richiesto).';
+      document.getElementById('auth-msg').innerText = error ? error.message : 'Account creato! Ora clicca Accedi.';
     }
 
     async function login() {
@@ -140,145 +317,155 @@
       location.reload();
     }
 
-    async function loadActiveServices(preselectedMe = null) {
-      if (!sessionToken) return;
-      try {
-        const me = preselectedMe || await fetch('/api/me', {
-          headers: { Authorization: `Bearer ${sessionToken}` }
-        }).then(r => r.json());
-
-        if (me.profile) {
-          currentPlan = me.profile.plan;
-          updateCreditsBadge(me.profile.credits);
-        }
-
-        const bot = me.whatsappBot;
-        const sites = me.sites || [];
-        let html = '';
-
-        if (bot) {
-          const connStatus = bot.phone_number_id ? 'Credenziali impostate' : 'In attesa di Phone Number ID / Token';
-          const webhookUrl = `${window.location.origin}/api/whatsapp/webhook/${currentUserId}`;
-          html += `<div style="margin-bottom:8px;">
-            <strong>WhatsApp Bot:</strong> ${bot.active ? 'Attivo' : 'Disattivo'} (${connStatus})<br>
-            <span class="muted-small">Webhook: ${webhookUrl}</span>
-          </div>`;
-          if (bot.system_rules && !rulesTextarea.value) {
-            rulesTextarea.value = bot.system_rules;
-          }
-        } else {
-          html += `<div style="margin-bottom:8px;"><strong>WhatsApp Bot:</strong> Non ancora configurato</div>`;
-        }
-
-        if (sites.length > 0) {
-          const links = sites.map(s => `<a href="/s/${s.slug}" target="_blank">/s/${s.slug}</a>`).join(', ');
-          html += `<div><strong>Siti online:</strong> ${links}</div>`;
-        } else {
-          html += `<div><strong>Siti online:</strong> Nessuno</div>`;
-        }
-
-        servicesSummary.innerHTML = html;
-      } catch (err) {
-        servicesSummary.textContent = 'Errore nel caricamento dei servizi.';
-      }
-    }
-
     async function onAuthenticated(session) {
       sessionToken = session.access_token;
       currentUserId = session.user.id;
+      document.getElementById('user-email-label').textContent = session.user.email || '';
       document.getElementById('auth-view').classList.add('hidden');
       document.getElementById('app-view').classList.remove('hidden');
-
-      const me = await fetch('/api/me', {
-        headers: { Authorization: `Bearer ${sessionToken}` }
-      }).then(r => r.json());
-
-      await loadActiveServices(me);
+      await refreshAll();
     }
 
-    btnToggleRules.addEventListener('click', () => {
-      rulesEditor.classList.toggle('hidden');
-      rulesStatus.textContent = '';
-    });
+    function showTab(tab, btn) {
+      ['dashboard','channels','rules','ads','assistant'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
 
-    btnSaveRules.addEventListener('click', async () => {
-      const newRules = rulesTextarea.value.trim();
-      if (!newRules || !sessionToken) return;
+    async function refreshAll() {
+      const headers = { Authorization: `Bearer ${sessionToken}` };
+      const [me, smm] = await Promise.all([
+        fetch('/api/me', { headers }).then(r => r.json()).catch(() => ({})),
+        fetch('/api/smm/state', { headers }).then(r => r.json()).catch(() => ({ channels: [], rules: [], ads: [] }))
+      ]);
 
-      btnSaveRules.disabled = true;
-      rulesStatus.textContent = 'Aggiornamento in corso...';
-
-      const prompt = `Aggiorna le regole del mio bot WhatsApp con esattamente queste istruzioni senza modificare le credenziali esistenti:\n${newRules}`;
-      appendMsg(prompt, 'user');
-
-      try {
-        const res = await fetch('/api/jarvis', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${sessionToken}`
-          },
-          body: JSON.stringify({ message: prompt, history })
-        });
-
-        const data = await res.json();
-        appendMsg(data.reply, 'bot', data.auth_url);
-        updateCreditsBadge(data.credits);
-        history.push({ role: 'user', content: prompt }, { role: 'assistant', content: data.reply });
-
-        rulesStatus.textContent = 'Regole salvate!';
-        rulesEditor.classList.add('hidden');
-        await loadActiveServices();
-      } catch (err) {
-        rulesStatus.textContent = 'Errore durante il salvataggio.';
-      } finally {
-        btnSaveRules.disabled = false;
+      if (me.profile) {
+        document.getElementById('credits-badge').textContent = `Crediti: ${me.profile.credits}`;
+        document.getElementById('plan-badge').textContent = `Piano: ${(me.profile.plan || 'free').toUpperCase()}`;
       }
-    });
 
-    function appendMsg(text, cls, authUrl = null) {
+      state = smm;
+      renderDashboard();
+      renderChannels();
+      loadRuleIntoEditor();
+      renderAds();
+    }
+
+    function renderDashboard() {
+      document.getElementById('kpi-channels').textContent = state.channels.filter(c => c.active).length;
+      document.getElementById('kpi-rules').textContent = state.rules.length;
+      document.getElementById('kpi-ads').textContent = state.ads.length;
+
+      const list = document.getElementById('dashboard-channels-list');
+      if (!state.channels.length) {
+        list.innerHTML = 'Nessun canale collegato ancora. Vai in <strong>Canali Collegati</strong> per iniziare.';
+        return;
+      }
+      list.innerHTML = state.channels.map(c =>
+        `<div style="margin-bottom:8px;"><strong>${c.platform.toUpperCase()}</strong> — ${c.active ? '🟢 Attivo' : '⚪ Disattivo'}</div>`
+      ).join('');
+    }
+
+    function renderChannels() {
+      const grid = document.getElementById('channels-grid');
+      grid.innerHTML = PLATFORMS.map(p => {
+        const existing = state.channels.find(c => c.platform === p.id);
+        const webhook = `${window.location.origin}/api/${p.id}/webhook/${currentUserId}`;
+        return `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <strong>${p.name}</strong>
+              <span class="pill ${existing?.active ? 'ok' : ''}">${existing?.active ? 'Collegato' : 'Da collegare'}</span>
+            </div>
+            <p class="muted">${p.desc}</p>
+            <label>${p.fieldLabel}</label>
+            <input id="cred-${p.id}" value="${existing?.credentials?.primary_id || ''}" placeholder="Inserisci ID / Email" />
+            <label>Access Token / Chiave API</label>
+            <input id="tok-${p.id}" type="password" value="${existing?.credentials?.access_token || ''}" placeholder="Token segreto" />
+            <div class="muted" style="margin-top:8px; word-break:break-all;">Webhook: <code>${webhook}</code></div>
+            <button class="small" style="margin-top:12px;" onclick="saveChannel('${p.id}')">Salva canale</button>
+          </div>`;
+      }).join('');
+    }
+
+    async function saveChannel(platform) {
+      const primary_id = document.getElementById(`cred-${platform}`).value.trim();
+      const access_token = document.getElementById(`tok-${platform}`).value.trim();
+      await fetch('/api/smm/channels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({
+          platform,
+          account_label: platform,
+          credentials: { primary_id, access_token, phone_number_id: primary_id },
+          active: true
+        })
+      });
+      await refreshAll();
+    }
+
+    function loadRuleIntoEditor() {
+      const p = document.getElementById('rule-platform').value;
+      const rule = state.rules.find(r => r.platform === p);
+      document.getElementById('rule-tone').value = rule?.tone || 'professionale';
+      document.getElementById('rule-keywords').value = (rule?.keywords || []).join(', ');
+      document.getElementById('rule-text').value = rule?.system_rules || '';
+      document.getElementById('rule-status').textContent = '';
+    }
+
+    async function savePlatformRule() {
+      const platform = document.getElementById('rule-platform').value;
+      const tone = document.getElementById('rule-tone').value;
+      const keywords = document.getElementById('rule-keywords').value.split(',').map(s => s.trim()).filter(Boolean);
+      const system_rules = document.getElementById('rule-text').value.trim();
+      if (!system_rules) return;
+
+      const res = await fetch('/api/smm/rules', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ platform, tone, keywords, system_rules, active: true })
+      });
+      document.getElementById('rule-status').textContent = res.ok ? 'Regole salvate su Supabase!' : 'Errore nel salvataggio.';
+      await refreshAll();
+    }
+
+    async function saveAdCampaign() {
+      const name = document.getElementById('ad-name').value.trim();
+      if (!name) return;
+      const res = await fetch('/api/smm/ads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({
+          name,
+          platform: document.getElementById('ad-platform').value,
+          daily_budget: Number(document.getElementById('ad-budget').value || 10),
+          objective: document.getElementById('ad-objective').value,
+          target_audience: document.getElementById('ad-audience').value.trim(),
+          copy_text: document.getElementById('ad-copy').value.trim()
+        })
+      });
+      document.getElementById('ad-status').textContent = res.ok ? 'Bozza salvata!' : 'Errore salvataggio.';
+      await refreshAll();
+    }
+
+    function renderAds() {
+      const el = document.getElementById('ads-list');
+      if (!state.ads.length) { el.textContent = 'Nessuna campagna salvata.'; return; }
+      el.innerHTML = state.ads.map(a =>
+        `<div style="padding:10px; border:1px solid var(--border); border-radius:10px; margin-bottom:8px;">
+          <strong>${a.name}</strong> · ${a.platform.toUpperCase()} (€${a.daily_budget}/g)<br>
+          <span class="muted">${a.objective}</span>
+        </div>`
+      ).join('');
+    }
+
+    function appendMsg(text, cls) {
       const box = document.getElementById('chat-box');
       const div = document.createElement('div');
       div.className = `msg ${cls}`;
-
-      const mp4Match = text.match(/https?:\/\/[^\s"'<>]+\.mp4[^\s"'<>]*/i);
-      const cleanText = mp4Match ? text.replace(mp4Match[0], '').trim() : text;
-
-      if (cleanText) {
-        const p = document.createElement('div');
-        p.textContent = cleanText;
-        div.appendChild(p);
-      }
-
-      if (mp4Match) {
-        const video = document.createElement('video');
-        video.src = mp4Match[0];
-        video.controls = true;
-        video.autoplay = true;
-        video.loop = true;
-        video.muted = true;
-        video.playsInline = true;
-        video.style.cssText = 'width:100%; max-width:460px; border-radius:10px; margin-top:10px; display:block;';
-        div.appendChild(video);
-
-        const dl = document.createElement('a');
-        dl.href = mp4Match[0];
-        dl.target = '_blank';
-        dl.className = 'auth-link';
-        dl.textContent = 'Scarica Video MP4';
-        div.appendChild(dl);
-      }
-
-      if (authUrl) {
-        const a = document.createElement('a');
-        a.href = authUrl;
-        a.target = '_blank';
-        a.className = 'auth-link';
-        a.textContent = 'Collega Google Calendar ora';
-        div.appendChild(document.createElement('br'));
-        div.appendChild(a);
-      }
-
+      div.textContent = text;
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
     }
@@ -287,46 +474,29 @@
       const input = document.getElementById('prompt-input');
       const text = input.value.trim();
       if (!text) return;
-
       input.value = '';
       appendMsg(text, 'user');
-
       const res = await fetch('/api/jarvis', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${sessionToken}`
-        },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
         body: JSON.stringify({ message: text, history })
       });
-
       const data = await res.json();
-      appendMsg(data.reply, 'bot', data.auth_url);
-      updateCreditsBadge(data.credits);
-
+      appendMsg(data.reply || 'Fatto.', 'bot');
+      if (data.credits !== undefined) document.getElementById('credits-badge').textContent = `Crediti: ${data.credits}`;
       history.push({ role: 'user', content: text }, { role: 'assistant', content: data.reply });
-      speak(data.reply);
-      await loadActiveServices();
     }
 
     function startVoice() {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) return alert('Browser non supporta il microfono vocale');
-      const rec = new SpeechRecognition();
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert('Browser non supporta il microfono vocale');
+      const rec = new SR();
       rec.lang = 'it-IT';
       rec.onresult = (e) => {
         document.getElementById('prompt-input').value = e.results[0][0].transcript;
         sendMessage();
       };
       rec.start();
-    }
-
-    function speak(text) {
-      if (!('speechSynthesis' in window)) return;
-      const clean = text.replace(/https?:\/\/\S+/g, 'il link indicato');
-      const u = new SpeechSynthesisUtterance(clean);
-      u.lang = 'it-IT';
-      speechSynthesis.speak(u);
     }
 
     init();
