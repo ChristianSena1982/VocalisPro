@@ -83,12 +83,20 @@
     .muted { color: var(--muted); font-size: 13px; }
     label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 5px; font-weight: 600; }
 
-    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
     .webhook-box {
       margin-top: 10px; padding: 8px 10px; border-radius: 8px;
       background: rgba(7, 9, 15, 0.7); border: 1px solid var(--border-soft);
       font-size: 11.5px; color: var(--muted); word-break: break-all;
     }
+    .adv-panel {
+      margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-soft);
+    }
+    .link-btn {
+      background: none; border: none; color: var(--cyan); padding: 6px 0 0; font-size: 12px;
+      font-weight: 600; cursor: pointer; text-align: left; box-shadow: none;
+    }
+    .link-btn:hover { transform: none; box-shadow: none; text-decoration: underline; }
 
     /* CHAT */
     .chat-box {
@@ -159,7 +167,7 @@
       <div class="topbar">
         <div>
           <h2 style="margin:0;">Social Media Manager Control Center</h2>
-          <div class="muted">Automazioni multi-canale, QR pairing e campagne Ads</div>
+          <div class="muted">Collegamento semplice: QR reale su WhatsApp, attivazione rapida per regole e webhook</div>
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <span class="pill ok" id="credits-badge">Crediti: --</span>
@@ -196,7 +204,7 @@
             <h3 style="margin-top:0;">Azioni rapide</h3>
             <div style="display:flex; flex-direction:column; gap:10px;">
               <button class="cyan" onclick="openWhatsAppQR()">📷 Collega WhatsApp con QR Code Reale</button>
-              <button onclick="showTab('channels')">Apri tutti i canali & QR rapidi</button>
+              <button onclick="showTab('channels')">Apri tutti i canali</button>
               <button class="secondary" onclick="showTab('rules')">Imposta regole di risposta per piattaforma</button>
             </div>
           </div>
@@ -205,6 +213,12 @@
 
       <!-- CANALI -->
       <section id="tab-channels" class="hidden">
+        <div class="card" style="margin-bottom:16px;">
+          <strong>Come funziona senza chiavi API</strong>
+          <p class="muted" style="margin:6px 0 0;">
+            <b>WhatsApp</b> si collega con QR code reale. Per <b>Email</b> e i <b>Social</b> non serve cercare token: clicca <b>Attiva per regole</b> per abilitare le risposte in <i>Regole Auto-Reply</i>, oppure usa <b>Copia Webhook</b> se colleghi Make/Zapier/n8n.
+          </p>
+        </div>
         <div class="grid-2" id="channels-grid"></div>
       </section>
 
@@ -312,13 +326,12 @@
   <!-- MODALE QR -->
   <div id="qr-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h3 id="qr-modal-title" style="margin:0;">Collega Canale</h3>
+      <h3 id="qr-modal-title" style="margin:0;">Collega WhatsApp</h3>
       <p id="qr-modal-desc" class="muted" style="margin:8px 0 4px;"></p>
       <img id="qr-modal-img" class="hidden" alt="QR Code" />
       <p id="qr-modal-status" style="color:var(--accent); font-size:13.5px; min-height:20px;"></p>
       <div style="display:flex; gap:10px; justify-content:center; margin-top:12px; flex-wrap:wrap;">
         <button class="secondary small" onclick="closeQrModal()">Chiudi</button>
-        <button class="small hidden" id="qr-confirm-btn" onclick="confirmLinkChannel()">Segna come collegato</button>
         <button class="secondary small hidden" id="qr-logout-btn" onclick="logoutWhatsAppQR()">Scollega</button>
       </div>
     </div>
@@ -399,15 +412,15 @@
     };
 
     const PLATFORMS = [
-      { id: 'whatsapp', name: 'WhatsApp Business', fieldLabel: 'Phone Number ID (opzionale)', desc: 'Collega con QR Code reale oppure inserisci credenziali Meta Cloud API.', qrMode: 'wa', connectUrl: 'https://business.whatsapp.com/' },
-      { id: 'email', name: 'Email (Auto-risposta AI)', fieldLabel: 'Indirizzo Email', desc: 'Ogni utente sceglie il proprio provider e attiva le risposte automatiche.', qrMode: 'none' },
-      { id: 'instagram', name: 'Instagram DM', fieldLabel: 'Instagram Account ID', desc: 'Risposte automatiche ai DM e commenti.', qrMode: 'link', connectUrl: 'https://www.instagram.com/' },
-      { id: 'facebook', name: 'Facebook Messenger', fieldLabel: 'Page ID', desc: 'Automazione inbox pagina Facebook.', qrMode: 'link', connectUrl: 'https://business.facebook.com/' },
-      { id: 'tiktok', name: 'TikTok Business', fieldLabel: 'TikTok Account ID', desc: 'Gestione messaggi e lead da video.', qrMode: 'link', connectUrl: 'https://www.tiktok.com/business/' },
-      { id: 'linkedin', name: 'LinkedIn', fieldLabel: 'Organization ID', desc: 'Gestione contatti B2B e messaggi.', qrMode: 'link', connectUrl: 'https://www.linkedin.com/campaignmanager/' }
+      { id: 'whatsapp', name: 'WhatsApp Business', desc: 'Collegamento reale via QR code (ascolta anche i vocali).', hasQr: true },
+      { id: 'email', name: 'Email (Auto-risposta AI)', desc: 'Attiva per regole o collega un webhook/inoltro del tuo provider.' },
+      { id: 'instagram', name: 'Instagram DM', desc: 'Attiva per regole o collega tramite webhook esterno (OAuth non attivo).' },
+      { id: 'facebook', name: 'Facebook Messenger', desc: 'Attiva per regole o collega tramite webhook esterno (OAuth non attivo).' },
+      { id: 'tiktok', name: 'TikTok Business', desc: 'Attiva per regole o collega tramite webhook esterno.' },
+      { id: 'linkedin', name: 'LinkedIn', desc: 'Attiva per regole o collega tramite webhook esterno.' }
     ];
 
-    let sb, sessionToken = null, currentUserId = null, history = [], qrPollTimer = null, pendingQrPlatform = null;
+    let sb, sessionToken = null, currentUserId = null, history = [], qrPollTimer = null;
     let state = { channels: [], rules: [], ads: [] };
 
     async function init() {
@@ -490,192 +503,120 @@
       document.getElementById('channels-grid').innerHTML = PLATFORMS.map(p => {
         const existing = state.channels.find(c => c.platform === p.id);
         const webhook = `${window.location.origin}/api/${p.id}/webhook/${currentUserId}`;
+        const isActive = Boolean(existing?.active);
+        const savedProvider = existing?.credentials?.provider || '';
+        const savedHost = existing?.credentials?.host || '';
 
-        // Card dedicata per EMAIL (scelta libera del provider, zero link esterni)
-        if (p.id === 'email') {
-          const savedProvider = existing?.credentials?.provider || '';
-          const savedHost = existing?.credentials?.host || '';
-          const isCustom = savedProvider === 'custom';
-          return `
-            <div class="card">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <strong>${p.name}</strong>
-                <span class="pill ${existing?.active ? 'ok' : ''}">${existing?.active ? 'Collegato' : 'Da collegare'}</span>
-              </div>
-              <p class="muted">${p.desc}</p>
-
-              <label>Scegli il tuo provider email</label>
-              <select id="email-preset" onchange="applyEmailPreset()">
-                <option value="" ${!savedProvider ? 'selected' : ''}>-- Seleziona provider --</option>
-                <option value="gmail" ${savedProvider === 'gmail' ? 'selected' : ''}>Gmail / Google Workspace</option>
-                <option value="outlook" ${savedProvider === 'outlook' ? 'selected' : ''}>Outlook / Hotmail / Live</option>
-                <option value="aruba" ${savedProvider === 'aruba' ? 'selected' : ''}>Aruba Mail</option>
-                <option value="yahoo" ${savedProvider === 'yahoo' ? 'selected' : ''}>Yahoo Mail</option>
-                <option value="icloud" ${savedProvider === 'icloud' ? 'selected' : ''}>iCloud Mail</option>
-                <option value="libero" ${savedProvider === 'libero' ? 'selected' : ''}>Libero Mail</option>
-                <option value="virgilio" ${savedProvider === 'virgilio' ? 'selected' : ''}>Virgilio Mail</option>
-                <option value="custom" ${isCustom ? 'selected' : ''}>Altro (IMAP/SMTP personalizzato)</option>
-              </select>
-
-              <label>Indirizzo Email</label>
-              <input id="cred-email" value="${existing?.credentials?.primary_id || ''}" placeholder="es. nome@tuodominio.it" />
-
-              <label>Password per app / Chiave API</label>
-              <input id="tok-email" type="password" value="${existing?.credentials?.access_token || ''}" placeholder="Inserisci password per app o token" />
-
-              <div id="email-custom-hosts" class="${isCustom ? '' : 'hidden'}">
-                <label>Server IMAP / SMTP</label>
-                <input id="email-host" value="${savedHost}" placeholder="imap.tuodominio.it / smtp.tuodominio.it" />
-              </div>
-
-              <div class="btn-row">
-                <button class="small" type="button" onclick="saveEmailConfig()">Salva e attiva</button>
-                <button class="secondary small" type="button" onclick="copyWebhook('${webhook}')">📋 Copia Webhook</button>
-              </div>
-              <div class="webhook-box">Webhook: ${webhook}</div>
-              <div id="email-status" class="muted" style="margin-top:6px;"></div>
-            </div>`;
-        }
-
-        // Card standard per WhatsApp e Social
-        const qrBtnText = p.qrMode === 'wa' ? '📷 Collega via QR Code Reale' : '📷 QR Link Rapido';
         return `
           <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <strong>${p.name}</strong>
-              <span class="pill ${existing?.active ? 'ok' : ''}">${existing?.active ? 'Collegato' : 'Da collegare'}</span>
+              <span class="pill ${isActive ? 'ok' : ''}">${isActive ? 'Collegato' : 'Da collegare'}</span>
             </div>
             <p class="muted">${p.desc}</p>
+
             <div class="btn-row">
-              <button class="cyan small" onclick="openChannelQR('${p.id}')">${qrBtnText}</button>
-              <button class="secondary small" onclick="quickConnectChannel('${p.id}')">⚡ Attiva canale</button>
-              <button class="secondary small" onclick="copyWebhook('${webhook}')">📋 Copia Webhook</button>
+              ${p.hasQr ? `<button class="cyan small" onclick="openWhatsAppQR()">📷 QR Code Reale</button>` : ''}
+              <button class="small" onclick="toggleChannel('${p.id}', ${!isActive})">${isActive ? 'Disattiva' : 'Attiva per regole'}</button>
+              <button class="secondary small" onclick="copyWebhook('${webhook}', 'st-${p.id}')">📋 Copia Webhook</button>
             </div>
-            <label>${p.fieldLabel}</label>
-            <input id="cred-${p.id}" value="${existing?.credentials?.primary_id || ''}" placeholder="Inserisci ID / Email" />
-            <label>Access Token / Chiave API</label>
-            <input id="tok-${p.id}" type="password" value="${existing?.credentials?.access_token || ''}" placeholder="Token segreto" />
+
             <div class="webhook-box">Webhook: ${webhook}</div>
-            <button class="small" style="margin-top:12px;" onclick="saveChannel('${p.id}')">Salva configurazione</button>
+            <div id="st-${p.id}" class="muted" style="margin-top:6px;"></div>
+
+            <button class="link-btn" type="button" onclick="toggleAdv('${p.id}')">Impostazioni avanzate (opzionale)</button>
+            <div id="adv-${p.id}" class="adv-panel hidden">
+              ${p.id === 'email' ? `
+                <label>Provider email</label>
+                <select id="email-preset-${p.id}" onchange="syncHost('${p.id}')">
+                  <option value="">-- Seleziona --</option>
+                  <option value="gmail" ${savedProvider === 'gmail' ? 'selected' : ''}>Gmail / Google Workspace</option>
+                  <option value="outlook" ${savedProvider === 'outlook' ? 'selected' : ''}>Outlook / Hotmail</option>
+                  <option value="aruba" ${savedProvider === 'aruba' ? 'selected' : ''}>Aruba Mail</option>
+                  <option value="yahoo" ${savedProvider === 'yahoo' ? 'selected' : ''}>Yahoo Mail</option>
+                  <option value="icloud" ${savedProvider === 'icloud' ? 'selected' : ''}>iCloud Mail</option>
+                  <option value="libero" ${savedProvider === 'libero' ? 'selected' : ''}>Libero Mail</option>
+                  <option value="virgilio" ${savedProvider === 'virgilio' ? 'selected' : ''}>Virgilio Mail</option>
+                  <option value="custom" ${savedProvider === 'custom' ? 'selected' : ''}>Personalizzato</option>
+                </select>
+                <label>Host IMAP/SMTP</label>
+                <input id="host-${p.id}" value="${savedHost}" placeholder="imap.esempio.it / smtp.esempio.it" />
+              ` : ''}
+              <label>ID / Account</label>
+              <input id="cred-${p.id}" value="${existing?.credentials?.primary_id || ''}" placeholder="Opzionale" />
+              <label>Token / Password app</label>
+              <input id="tok-${p.id}" type="password" value="${existing?.credentials?.access_token || ''}" placeholder="Opzionale" />
+              <button class="secondary small" style="margin-top:10px;" onclick="saveChannelAdvanced('${p.id}')">Salva avanzate</button>
+            </div>
           </div>`;
       }).join('');
     }
 
-    function applyEmailPreset() {
-      const preset = document.getElementById('email-preset').value;
-      const customBox = document.getElementById('email-custom-hosts');
-      const hostInput = document.getElementById('email-host');
-      if (preset === 'custom') {
-        customBox.classList.remove('hidden');
-      } else {
-        customBox.classList.add('hidden');
-        if (hostInput) hostInput.value = EMAIL_PRESETS[preset] || '';
-      }
+    function toggleAdv(platform) {
+      document.getElementById(`adv-${platform}`)?.classList.toggle('hidden');
     }
 
-    async function saveEmailConfig() {
-      const preset = document.getElementById('email-preset').value || 'custom';
-      const email = document.getElementById('cred-email').value.trim();
-      const token = document.getElementById('tok-email').value.trim();
-      const host = (document.getElementById('email-host')?.value.trim()) || EMAIL_PRESETS[preset] || '';
-      const status = document.getElementById('email-status');
-
-      if (!email) {
-        status.textContent = 'Inserisci prima il tuo indirizzo email.';
-        return;
-      }
-
-      const res = await fetch('/api/smm/channels', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${sessionToken}`
-        },
-        body: JSON.stringify({
-          platform: 'email',
-          account_label: email,
-          credentials: { primary_id: email, access_token: token, provider: preset, host },
-          active: true
-        })
-      });
-
-      status.textContent = res.ok ? 'Email collegata e salvata!' : 'Errore nel salvataggio.';
-      if (res.ok) await refreshAll();
+    function syncHost(platform) {
+      const preset = document.getElementById(`email-preset-${platform}`)?.value || '';
+      const hostEl = document.getElementById(`host-${platform}`);
+      if (hostEl && preset !== 'custom') hostEl.value = EMAIL_PRESETS[preset] || '';
     }
 
-    function copyWebhook(url) {
+    function copyWebhook(url, statusId) {
       navigator.clipboard?.writeText(url);
-      alert('Webhook copiato negli appunti!');
+      const el = document.getElementById(statusId);
+      if (el) el.textContent = 'Webhook copiato.';
     }
 
-    async function quickConnectChannel(platform) {
-      const primary_id = document.getElementById(`cred-${platform}`)?.value.trim() || 'quick-link';
-      await fetch('/api/smm/channels', {
+    async function toggleChannel(platform, nextActive) {
+      const existing = state.channels.find(c => c.platform === platform);
+      const res = await fetch('/api/smm/channels', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
         body: JSON.stringify({
           platform,
-          account_label: platform.toUpperCase(),
-          credentials: { mode: 'quick_connect', primary_id },
-          active: true
+          account_label: existing?.account_label || platform.toUpperCase(),
+          credentials: existing?.credentials || { mode: 'rules_only' },
+          active: nextActive
         })
       });
+      const el = document.getElementById(`st-${platform}`);
+      if (el) el.textContent = res.ok ? (nextActive ? 'Attivato per le regole.' : 'Disattivato.') : 'Errore salvataggio.';
       await refreshAll();
     }
 
-    async function openChannelQR(platformId) {
-      if (platformId === 'whatsapp') return openWhatsAppQR();
-      const p = PLATFORMS.find(x => x.id === platformId);
-      if (!p || !p.connectUrl) return;
-      pendingQrPlatform = platformId;
+    async function saveChannelAdvanced(platform) {
+      const existing = state.channels.find(c => c.platform === platform);
+      const primary_id = document.getElementById(`cred-${platform}`)?.value.trim() || '';
+      const access_token = document.getElementById(`tok-${platform}`)?.value.trim() || '';
+      const provider = document.getElementById(`email-preset-${platform}`)?.value || existing?.credentials?.provider || '';
+      const host = document.getElementById(`host-${platform}`)?.value.trim() || existing?.credentials?.host || '';
 
-      const modal = document.getElementById('qr-modal');
-      const img = document.getElementById('qr-modal-img');
-      const title = document.getElementById('qr-modal-title');
-      const desc = document.getElementById('qr-modal-desc');
-      const statusEl = document.getElementById('qr-modal-status');
-      const confirmBtn = document.getElementById('qr-confirm-btn');
-      const logoutBtn = document.getElementById('qr-logout-btn');
-
-      title.textContent = `QR Rapido — ${p.name}`;
-      desc.textContent = 'Inquadra con il telefono per aprire la pagina ufficiale del canale, poi conferma qui.';
-      confirmBtn.classList.remove('hidden');
-      logoutBtn.classList.add('hidden');
-      statusEl.textContent = 'Generazione QR in corso...';
-      modal.classList.remove('hidden');
-
-      const res = await fetch(`/api/qr/link?url=${encodeURIComponent(p.connectUrl)}`, {
-        headers: { Authorization: `Bearer ${sessionToken}` }
-      }).then(r => r.json());
-
-      if (res.qr) {
-        img.src = res.qr;
-        img.classList.remove('hidden');
-        statusEl.textContent = p.connectUrl;
-      } else {
-        statusEl.textContent = 'Impossibile generare QR link.';
-      }
-    }
-
-    async function confirmLinkChannel() {
-      if (!pendingQrPlatform) return;
-      await quickConnectChannel(pendingQrPlatform);
-      closeQrModal();
+      const res = await fetch('/api/smm/channels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({
+          platform,
+          account_label: primary_id || existing?.account_label || platform.toUpperCase(),
+          credentials: { ...(existing?.credentials || {}), primary_id, access_token, provider, host, phone_number_id: primary_id },
+          active: true
+        })
+      });
+      const el = document.getElementById(`st-${platform}`);
+      if (el) el.textContent = res.ok ? 'Impostazioni salvate.' : 'Errore salvataggio.';
+      await refreshAll();
     }
 
     async function openWhatsAppQR() {
-      pendingQrPlatform = 'whatsapp';
       const modal = document.getElementById('qr-modal');
       const img = document.getElementById('qr-modal-img');
       const title = document.getElementById('qr-modal-title');
       const desc = document.getElementById('qr-modal-desc');
       const statusEl = document.getElementById('qr-modal-status');
-      const confirmBtn = document.getElementById('qr-confirm-btn');
       const logoutBtn = document.getElementById('qr-logout-btn');
 
       title.textContent = 'Collega WhatsApp con QR Code Reale';
       desc.textContent = 'Apri WhatsApp sul telefono → Dispositivi collegati → Collega un dispositivo.';
-      confirmBtn.classList.add('hidden');
       logoutBtn.classList.add('hidden');
       modal.classList.remove('hidden');
       img.classList.add('hidden');
@@ -720,24 +661,7 @@
 
     function closeQrModal() {
       document.getElementById('qr-modal').classList.add('hidden');
-      pendingQrPlatform = null;
       if (qrPollTimer) { clearInterval(qrPollTimer); qrPollTimer = null; }
-    }
-
-    async function saveChannel(platform) {
-      const primary_id = document.getElementById(`cred-${platform}`).value.trim();
-      const access_token = document.getElementById(`tok-${platform}`).value.trim();
-      await fetch('/api/smm/channels', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
-        body: JSON.stringify({
-          platform,
-          account_label: platform.toUpperCase(),
-          credentials: { primary_id, access_token, phone_number_id: primary_id },
-          active: true
-        })
-      });
-      await refreshAll();
     }
 
     function loadRuleIntoEditor() {
