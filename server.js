@@ -21,6 +21,8 @@ const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 const MODEL_NAME = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 const BASE_URL = (process.env.BASE_URL || '').replace(/\/+$/, '');
 
+const ALLOWED_PLATFORMS = ['whatsapp', 'email', 'instagram', 'facebook', 'tiktok', 'linkedin'];
+
 function getOAuthClient() {
   return new google.auth.OAuth2(
     process.env.GOOGLE_CLIENT_ID,
@@ -103,7 +105,7 @@ app.get('/api/whatsapp/webhook/:userId', async (req, res) => {
   return res.sendStatus(403);
 });
 
-// Ricezione messaggi WhatsApp e risposta automatica basata su regole
+// Ricezione messaggi WhatsApp e risposta automatica basata su regole (priorità a automation_rules, fallback su whatsapp_bots)
 app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
   res.sendStatus(200);
 
@@ -118,21 +120,23 @@ app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
     const incomingText = msg.text.body;
     const senderPhone = msg.from;
 
-    const { data: bot } = await supabase
-      .from('whatsapp_bots')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('active', true)
-      .single();
+    const [{ data: bot }, { data: rule }] = await Promise.all([
+      supabase.from('whatsapp_bots').select('*').eq('user_id', userId).single(),
+      supabase.from('automation_rules').select('*').eq('user_id', userId).eq('platform', 'whatsapp').single()
+    ]);
 
-    if (!bot) return;
+    const isActive = rule ? rule.active : bot?.active;
+    const systemRules = rule?.system_rules || bot?.system_rules;
+    const toneInstruction = rule?.tone ? `Tono richiesto: ${rule.tone}.` : '';
+
+    if (!isActive || !systemRules) return;
 
     const completion = await groq.chat.completions.create({
       model: MODEL_NAME,
       messages: [
         {
           role: 'system',
-          content: `Sei l'assistente WhatsApp automatico di questo account. Segui rigorosamente queste regole e istruzioni:\n${bot.system_rules}\nRispondi in modo chiaro, utile e naturale nella lingua del cliente.`
+          content: `Sei l'assistente WhatsApp automatico di questo account. ${toneInstruction}\nSegui rigorosamente queste regole e istruzioni:\n${systemRules}\nRispondi in modo chiaro, utile e naturale nella lingua del cliente.`
         },
         {
           role: 'user',
@@ -143,8 +147,8 @@ app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
     });
 
     const replyText = completion.choices?.[0]?.message?.content?.trim();
-    const phoneNumberId = bot.phone_number_id || process.env.WHATSAPP_PHONE_NUMBER_ID;
-    const accessToken = bot.access_token || process.env.WHATSAPP_ACCESS_TOKEN;
+    const phoneNumberId = bot?.phone_number_id || process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const accessToken = bot?.access_token || process.env.WHATSAPP_ACCESS_TOKEN;
 
     if (replyText && phoneNumberId && accessToken) {
       await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
@@ -246,9 +250,10 @@ async function deployUserSite(userId, args) {
   return { status: 'DEPLOYED', live_url: liveUrl };
 }
 
-// Tool 3: Configurazione e attivazione assistente WhatsApp automatico
+// Tool 3: Configurazione e attivazione assistente WhatsApp automatico (sincronizzato con automation_rules e social_channels)
 async function configureWhatsappBot(userId, args) {
   const verifyToken = args.verify_token || 'jarvis_verify_token';
+  const isActive = args.active !== undefined ? args.active : true;
 
   const { data: existingBot } = await supabase
     .from('whatsapp_bots')
@@ -265,13 +270,40 @@ async function configureWhatsappBot(userId, args) {
     access_token: finalAccessToken,
     verify_token: verifyToken,
     system_rules: args.system_rules,
-    active: args.active !== undefined ? args.active : true,
+    active: isActive,
     updated_at: new Date().toISOString()
   }, { onConflict: 'user_id' });
 
   if (error) return { status: 'ERROR', message: error.message };
 
   const webhookUrl = `${BASE_URL}/api/whatsapp/webhook/${userId}`;
+
+  await Promise.all([
+    supabase.from('automation_rules').upsert({
+      user_id: userId,
+      platform: 'whatsapp',
+      name: 'Auto-reply WhatsApp',
+      tone: 'professionale',
+      system_rules: args.system_rules,
+      active: isActive,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id,platform' }),
+    supabase.from('social_channels').upsert({
+      user_id: userId,
+      platform: 'whatsapp',
+      account_label: 'WhatsApp Business',
+      credentials: {
+        primary_id: finalPhoneId,
+        phone_number_id: finalPhoneId,
+        access_token: finalAccessToken
+      },
+      webhook_url: webhookUrl,
+      verify_token: verifyToken,
+      active: isActive,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id,platform' })
+  ]);
+
   return {
     status: 'CONFIGURED',
     webhook_url: webhookUrl,
@@ -453,7 +485,7 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
   const messages = [
     {
       role: 'system',
-      content: `Sei JARVIS, un assistente AI operativo e autonomo. Data e ora attuale: ${new Date().toISOString()} (Fuso orario: Europe/Rome).
+      content: `Sei JARVIS, un assistente AI operativo e autonomo per Social Media Manager. Data e ora attuale: ${new Date().toISOString()} (Fuso orario: Europe/Rome).
 Agisci sempre in modo concreto usando i tool disponibili invece di fare lunghe spiegazioni teoriche non richieste.
 - Se l'utente chiede di impostare, aggiornare o collegare un assistente/risponditore automatico per WhatsApp con regole specifiche, chiama subito configure_whatsapp_bot e poi mostra in modo chiaro Webhook URL, Verify Token e stato delle credenziali.
 - Se l'utente chiede un sito web, chiama subito create_and_deploy_website e restituisci il link pubblicato.
@@ -532,6 +564,217 @@ Agisci sempre in modo concreto usando i tool disponibili invece di fare lunghe s
   } catch (err) {
     console.error('Errore /api/jarvis:', err);
     res.status(500).json({ reply: 'Errore elaborazione: ' + err.message });
+  }
+});
+
+// --- ROTTE SOCIAL MEDIA MANAGER (SUPABASE) ---
+
+// Legge canali, regole di risposta e bozze campagne Ads dell'utente autenticato
+app.get('/api/smm/state', requireAuth, async (req, res) => {
+  const userId = req.user.id;
+  try {
+    const [channelsRes, rulesRes, adsRes] = await Promise.all([
+      supabase.from('social_channels').select('*').eq('user_id', userId),
+      supabase.from('automation_rules').select('*').eq('user_id', userId),
+      supabase.from('ad_campaigns').select('*').eq('user_id', userId).order('created_at', { ascending: false })
+    ]);
+
+    res.json({
+      channels: channelsRes.data || [],
+      rules: rulesRes.data || [],
+      ads: adsRes.data || []
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Salva o aggiorna la connessione di un canale (WhatsApp, Email, IG, FB, TikTok, LinkedIn)
+app.post('/api/smm/channels', requireAuth, async (req, res) => {
+  const userId = req.user.id;
+  const { platform, account_label, credentials, verify_token, active } = req.body;
+
+  if (!ALLOWED_PLATFORMS.includes(platform)) {
+    return res.status(400).json({ error: 'Piattaforma non supportata' });
+  }
+
+  const webhookUrl = `${BASE_URL}/api/${platform}/webhook/${userId}`;
+  const finalVerifyToken = verify_token || 'jarvis_verify_token';
+  const isActive = active !== false;
+
+  const { data, error } = await supabase
+    .from('social_channels')
+    .upsert({
+      user_id: userId,
+      platform,
+      account_label: account_label || platform.toUpperCase(),
+      credentials: credentials || {},
+      webhook_url: webhookUrl,
+      verify_token: finalVerifyToken,
+      active: isActive,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id,platform' })
+    .select()
+    .single();
+
+  if (error) return res.status(400).json({ error: error.message });
+
+  // Sincronizza whatsapp_bots per compatibilità con il webhook WhatsApp esistente
+  if (platform === 'whatsapp') {
+    await supabase.from('whatsapp_bots').upsert({
+      user_id: userId,
+      phone_number_id: credentials?.phone_number_id || credentials?.primary_id || null,
+      access_token: credentials?.access_token || null,
+      verify_token: finalVerifyToken,
+      active: isActive,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' });
+  }
+
+  res.json({ channel: data });
+});
+
+// Salva le regole di risposta automatica per una singola piattaforma
+app.post('/api/smm/rules', requireAuth, async (req, res) => {
+  const userId = req.user.id;
+  const { platform, name, tone, system_rules, keywords, fallback_action, active } = req.body;
+
+  if (!ALLOWED_PLATFORMS.includes(platform)) {
+    return res.status(400).json({ error: 'Piattaforma non supportata' });
+  }
+  if (!system_rules || !String(system_rules).trim()) {
+    return res.status(400).json({ error: 'Le regole di risposta sono obbligatorie' });
+  }
+
+  const isActive = active !== false;
+
+  const { data, error } = await supabase
+    .from('automation_rules')
+    .upsert({
+      user_id: userId,
+      platform,
+      name: name || `Auto-reply ${platform}`,
+      tone: tone || 'professionale',
+      system_rules: String(system_rules).trim(),
+      keywords: Array.isArray(keywords) ? keywords : [],
+      fallback_action: fallback_action || 'chiedi_info',
+      active: isActive,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id,platform' })
+    .select()
+    .single();
+
+  if (error) return res.status(400).json({ error: error.message });
+
+  // Sincronizza whatsapp_bots se la regola riguarda WhatsApp
+  if (platform === 'whatsapp') {
+    await supabase.from('whatsapp_bots').upsert({
+      user_id: userId,
+      system_rules: String(system_rules).trim(),
+      active: isActive,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id' });
+  }
+
+  res.json({ rule: data });
+});
+
+// Salva una nuova bozza di campagna Ads
+app.post('/api/smm/ads', requireAuth, async (req, res) => {
+  const userId = req.user.id;
+  const { name, platform, objective, daily_budget, target_audience, copy_text } = req.body;
+
+  if (!name || !String(name).trim()) {
+    return res.status(400).json({ error: 'Nome campagna obbligatorio' });
+  }
+
+  const { data, error } = await supabase
+    .from('ad_campaigns')
+    .insert({
+      user_id: userId,
+      name: String(name).trim(),
+      platform: platform || 'meta',
+      objective: objective || 'Messaggi WhatsApp / DM',
+      daily_budget: Number(daily_budget) || 10,
+      target_audience: target_audience || '',
+      copy_text: copy_text || '',
+      status: 'draft'
+    })
+    .select()
+    .single();
+
+  if (error) return res.status(400).json({ error: error.message });
+  res.json({ campaign: data });
+});
+
+// Endpoint generico per verifica e ricezione webhook delle altre piattaforme (email, instagram, facebook, tiktok, linkedin)
+app.get('/api/:platform/webhook/:userId', async (req, res) => {
+  const { platform, userId } = req.params;
+  if (!ALLOWED_PLATFORMS.includes(platform) || platform === 'whatsapp') {
+    return res.sendStatus(404);
+  }
+
+  const mode = req.query['hub.mode'];
+  const token = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+
+  const { data: channel } = await supabase
+    .from('social_channels')
+    .select('verify_token')
+    .eq('user_id', userId)
+    .eq('platform', platform)
+    .single();
+
+  const expectedToken = channel?.verify_token || process.env.WHATSAPP_VERIFY_TOKEN || 'jarvis_verify_token';
+  if (mode === 'subscribe' && token === expectedToken) {
+    return res.status(200).send(challenge);
+  }
+  return res.sendStatus(403);
+});
+
+app.post('/api/:platform/webhook/:userId', async (req, res) => {
+  const { platform, userId } = req.params;
+  if (!ALLOWED_PLATFORMS.includes(platform) || platform === 'whatsapp') {
+    return res.sendStatus(404);
+  }
+
+  res.sendStatus(200);
+
+  try {
+    const { data: rule } = await supabase
+      .from('automation_rules')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('platform', platform)
+      .eq('active', true)
+      .single();
+
+    if (!rule) return;
+
+    const incomingText =
+      req.body?.message ||
+      req.body?.text ||
+      req.body?.entry?.[0]?.messaging?.[0]?.message?.text ||
+      '';
+
+    if (!incomingText) return;
+
+    const completion = await groq.chat.completions.create({
+      model: MODEL_NAME,
+      messages: [
+        {
+          role: 'system',
+          content: `Sei l'assistente automatico per ${platform.toUpperCase()}. Tono: ${rule.tone || 'professionale'}.\nRegole:\n${rule.system_rules}`
+        },
+        { role: 'user', content: incomingText }
+      ],
+      temperature: 0.3
+    });
+
+    const suggestedReply = completion.choices?.[0]?.message?.content?.trim();
+    console.log(`[SMM Auto-Reply ${platform} user=${userId}]`, suggestedReply);
+  } catch (err) {
+    console.error(`Errore webhook ${platform}:`, err.message);
   }
 });
 
