@@ -9,9 +9,9 @@
   <style>
     :root {
       --bg: #07090f;
-      --glass: rgba(16, 21, 34, 0.74);
-      --glass-2: rgba(24, 31, 49, 0.78);
-      --border: rgba(245, 158, 11, 0.22);
+      --glass: rgba(16, 21, 34, 0.78);
+      --glass-2: rgba(24, 31, 49, 0.84);
+      --border: rgba(245, 158, 11, 0.25);
       --border-soft: rgba(255, 255, 255, 0.09);
       --text: #f5f7fa;
       --muted: #9aa4b2;
@@ -47,7 +47,7 @@
     }
     button:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(245, 158, 11, 0.28); }
     button.secondary { background: var(--glass-2); color: var(--text); border: 1px solid var(--border-soft); box-shadow: none; }
-    button.small { padding: 7px 12px; font-size: 12.5px; }
+    button.small { padding: 7px 11px; font-size: 12px; }
     button.cyan { background: linear-gradient(135deg, #0ea5e9, #38bdf8); color: #041018; }
 
     /* APP SHELL */
@@ -63,7 +63,7 @@
     .nav-btn.active, .nav-btn:hover { background: rgba(245, 158, 11, 0.14); color: var(--accent); transform: none; }
     .sidebar-footer { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border-soft); font-size: 13px; color: var(--muted); }
 
-    .main { padding: 28px; max-width: 1180px; width: 100%; }
+    .main { padding: 28px; max-width: 1240px; width: 100%; }
     .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 12px; flex-wrap: wrap; }
     .pill {
       display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
@@ -77,10 +77,18 @@
       background: var(--glass); backdrop-filter: blur(16px);
       border: 1px solid var(--border-soft); border-radius: 16px; padding: 20px;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      display: flex; flex-direction: column;
     }
     .kpi-value { font-size: 32px; font-weight: 800; margin: 6px 0 4px; color: #fff; text-shadow: 0 0 18px rgba(56, 189, 248, 0.35); }
     .muted { color: var(--muted); font-size: 13px; }
-    label { display: block; font-size: 12.5px; color: var(--muted); margin: 12px 0 5px; font-weight: 600; }
+    label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 5px; font-weight: 600; }
+
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .webhook-box {
+      margin-top: 10px; padding: 8px 10px; border-radius: 8px;
+      background: rgba(7, 9, 15, 0.7); border: 1px solid var(--border-soft);
+      font-size: 11.5px; color: var(--muted); word-break: break-all;
+    }
 
     /* CHAT */
     .chat-box {
@@ -90,7 +98,6 @@
     .msg { padding: 12px 15px; border-radius: 12px; max-width: 82%; line-height: 1.5; white-space: pre-wrap; font-size: 14px; }
     .msg.user { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #09090b; align-self: flex-end; font-weight: 500; }
     .msg.bot { background: var(--glass-2); border: 1px solid var(--border-soft); align-self: flex-start; }
-
     .tip-item { padding: 12px; background: rgba(10, 14, 24, 0.7); border-radius: 10px; border-left: 3px solid var(--accent); margin-bottom: 10px; font-size: 13.5px; line-height: 1.45; }
 
     /* MODAL QR */
@@ -99,7 +106,7 @@
       display: flex; align-items: center; justify-content: center; padding: 20px;
     }
     .modal-card {
-      width: 100%; max-width: 400px; background: var(--glass); border: 1px solid var(--border);
+      width: 100%; max-width: 420px; background: var(--glass); border: 1px solid var(--border);
       border-radius: 20px; padding: 26px; text-align: center;
     }
     #qr-modal-img { width: 250px; height: 250px; background: #fff; padding: 10px; border-radius: 14px; margin: 14px auto; display: block; }
@@ -115,11 +122,11 @@
 <body>
   <canvas id="bg-3d"></canvas>
 
-  <!-- SCHERMATA DI ACCESSO -->
+  <!-- AUTH -->
   <div id="auth-view" class="auth-wrap layer">
     <div class="auth-card">
       <div class="brand">⚡ <span>JARVIS</span> 3D SUITE</div>
-      <p class="muted" style="margin-top:6px;">Social Media Manager AI · Collega WhatsApp via QR reale, gestisci regole, Ads e automazioni.</p>
+      <p class="muted" style="margin-top:6px;">Social Media Manager AI · QR pairing, regole multi-canale e campagne Ads.</p>
       <label for="email">Email</label>
       <input type="email" id="email" placeholder="nome@azienda.it" />
       <label for="password">Password</label>
@@ -132,7 +139,7 @@
     </div>
   </div>
 
-  <!-- DASHBOARD -->
+  <!-- APP -->
   <div id="app-view" class="app-shell layer hidden">
     <aside class="sidebar">
       <div class="brand" style="padding: 4px 10px 16px;">⚡ <span>JARVIS</span> 3D</div>
@@ -160,7 +167,7 @@
         </div>
       </div>
 
-      <!-- TAB DASHBOARD -->
+      <!-- DASHBOARD -->
       <section id="tab-dashboard">
         <div class="grid-3">
           <div class="card">
@@ -189,19 +196,19 @@
             <h3 style="margin-top:0;">Azioni rapide</h3>
             <div style="display:flex; flex-direction:column; gap:10px;">
               <button class="cyan" onclick="openWhatsAppQR()">📷 Collega WhatsApp con QR Code Reale</button>
-              <button onclick="showTab('rules')">Imposta regole di risposta per piattaforma</button>
-              <button class="secondary" onclick="showTab('ads')">Crea campagna Ads & consigli di crescita</button>
+              <button onclick="showTab('channels')">Apri tutti i canali & QR rapidi</button>
+              <button class="secondary" onclick="showTab('rules')">Imposta regole di risposta per piattaforma</button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- TAB CANALI -->
+      <!-- CANALI -->
       <section id="tab-channels" class="hidden">
         <div class="grid-2" id="channels-grid"></div>
       </section>
 
-      <!-- TAB REGOLE -->
+      <!-- REGOLE -->
       <section id="tab-rules" class="hidden">
         <div class="card">
           <h3 style="margin-top:0;">Regole di risposta automatica per piattaforma</h3>
@@ -238,7 +245,7 @@
         </div>
       </section>
 
-      <!-- TAB ADS -->
+      <!-- ADS -->
       <section id="tab-ads" class="hidden">
         <div class="grid-2">
           <div class="card">
@@ -286,7 +293,7 @@
         </div>
       </section>
 
-      <!-- TAB ASSISTENTE AI -->
+      <!-- ASSISTENTE -->
       <section id="tab-assistant" class="hidden">
         <div class="card">
           <div id="chat-box" class="chat-box">
@@ -302,24 +309,22 @@
     </main>
   </div>
 
-  <!-- MODALE QR CODE REALE -->
+  <!-- MODALE QR -->
   <div id="qr-modal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h3 id="qr-modal-title" style="margin:0;">Collega WhatsApp con QR Code</h3>
-      <p id="qr-modal-desc" class="muted" style="margin:8px 0 4px;">Apri WhatsApp sul telefono → Dispositivi collegati → Collega un dispositivo.</p>
-      <img id="qr-modal-img" class="hidden" alt="QR Code reale" />
+      <h3 id="qr-modal-title" style="margin:0;">Collega Canale</h3>
+      <p id="qr-modal-desc" class="muted" style="margin:8px 0 4px;"></p>
+      <img id="qr-modal-img" class="hidden" alt="QR Code" />
       <p id="qr-modal-status" style="color:var(--accent); font-size:13.5px; min-height:20px;"></p>
-      <div style="display:flex; gap:10px; justify-content:center; margin-top:12px;">
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:12px; flex-wrap:wrap;">
         <button class="secondary small" onclick="closeQrModal()">Chiudi</button>
-        <button class="secondary small" id="qr-logout-btn" onclick="logoutWhatsAppQR()" style="display:none;">Scollega</button>
+        <button class="small" id="qr-confirm-btn" class="hidden" onclick="confirmLinkChannel()">Segna come collegato</button>
+        <button class="secondary small" id="qr-logout-btn" class="hidden" onclick="logoutWhatsAppQR()">Scollega</button>
       </div>
     </div>
   </div>
 
   <script>
-    // ======================================================
-    // SCENA 3D DI SFONDO (THREE.JS)
-    // ======================================================
     (function init3D() {
       const canvas = document.getElementById('bg-3d');
       const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -330,22 +335,21 @@
       const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
       camera.position.z = 8.5;
 
-      // Nucleo wireframe dorato
-      const coreGeo = new THREE.IcosahedronGeometry(2.3, 1);
-      const coreMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true, transparent: true, opacity: 0.22 });
-      const core = new THREE.Mesh(coreGeo, coreMat);
+      const core = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(2.3, 1),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true, transparent: true, opacity: 0.22 })
+      );
       core.position.set(2.8, 0.2, -1);
       scene.add(core);
 
-      // Anello orbitale ciano
-      const ringGeo = new THREE.TorusGeometry(3.4, 0.025, 16, 100);
-      const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.4 });
-      const ring = new THREE.Mesh(ringGeo, ringMat);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(3.4, 0.025, 16, 100),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.4 })
+      );
       ring.rotation.x = Math.PI / 2.6;
       ring.position.copy(core.position);
       scene.add(ring);
 
-      // Particelle nello spazio
       const count = 420;
       const positions = new Float32Array(count * 3);
       for (let i = 0; i < count; i++) {
@@ -355,8 +359,7 @@
       }
       const pGeo = new THREE.BufferGeometry();
       pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      const pMat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.055, transparent: true, opacity: 0.55 });
-      const particles = new THREE.Points(pGeo, pMat);
+      const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.055, transparent: true, opacity: 0.55 }));
       scene.add(particles);
 
       let mouseX = 0, mouseY = 0;
@@ -384,19 +387,16 @@
       animate();
     })();
 
-    // ======================================================
-    // LOGICA APP & SUPABASE
-    // ======================================================
     const PLATFORMS = [
-      { id: 'whatsapp', name: 'WhatsApp Business', fieldLabel: 'Phone Number ID (opzionale)', desc: 'Collega con QR Code reale oppure inserisci credenziali Meta Cloud API.', qrSupport: true },
-      { id: 'email', name: 'Email (SMTP / IMAP)', fieldLabel: 'Indirizzo Email', desc: 'Auto-risposta a richieste informazioni e lead.' },
-      { id: 'instagram', name: 'Instagram DM', fieldLabel: 'Instagram Account ID', desc: 'Risposte automatiche ai DM e commenti.' },
-      { id: 'facebook', name: 'Facebook Messenger', fieldLabel: 'Page ID', desc: 'Automazione inbox pagina Facebook.' },
-      { id: 'tiktok', name: 'TikTok Business', fieldLabel: 'TikTok Account ID', desc: 'Gestione messaggi e lead da video.' },
-      { id: 'linkedin', name: 'LinkedIn', fieldLabel: 'Organization ID', desc: 'Gestione contatti B2B e messaggi.' }
+      { id: 'whatsapp', name: 'WhatsApp Business', fieldLabel: 'Phone Number ID (opzionale)', desc: 'Collega con QR Code reale oppure inserisci credenziali Meta Cloud API.', qrMode: 'wa', connectUrl: 'https://business.whatsapp.com/' },
+      { id: 'email', name: 'Email (SMTP / IMAP)', fieldLabel: 'Indirizzo Email', desc: 'Auto-risposta a richieste informazioni e lead.', qrMode: 'link', connectUrl: 'https://mail.google.com/' },
+      { id: 'instagram', name: 'Instagram DM', fieldLabel: 'Instagram Account ID', desc: 'Risposte automatiche ai DM e commenti.', qrMode: 'link', connectUrl: 'https://www.instagram.com/' },
+      { id: 'facebook', name: 'Facebook Messenger', fieldLabel: 'Page ID', desc: 'Automazione inbox pagina Facebook.', qrMode: 'link', connectUrl: 'https://business.facebook.com/' },
+      { id: 'tiktok', name: 'TikTok Business', fieldLabel: 'TikTok Account ID', desc: 'Gestione messaggi e lead da video.', qrMode: 'link', connectUrl: 'https://www.tiktok.com/business/' },
+      { id: 'linkedin', name: 'LinkedIn', fieldLabel: 'Organization ID', desc: 'Gestione contatti B2B e messaggi.', qrMode: 'link', connectUrl: 'https://www.linkedin.com/campaignmanager/' }
     ];
 
-    let sb, sessionToken = null, currentUserId = null, history = [], qrPollTimer = null;
+    let sb, sessionToken = null, currentUserId = null, history = [], qrPollTimer = null, pendingQrPlatform = null;
     let state = { channels: [], rules: [], ads: [] };
 
     async function init() {
@@ -479,33 +479,105 @@
       document.getElementById('channels-grid').innerHTML = PLATFORMS.map(p => {
         const existing = state.channels.find(c => c.platform === p.id);
         const webhook = `${window.location.origin}/api/${p.id}/webhook/${currentUserId}`;
+        const qrBtnText = p.qrMode === 'wa' ? '📷 Collega via QR Code Reale' : '📷 QR Link Rapido';
         return `
           <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
               <strong>${p.name}</strong>
               <span class="pill ${existing?.active ? 'ok' : ''}">${existing?.active ? 'Collegato' : 'Da collegare'}</span>
             </div>
             <p class="muted">${p.desc}</p>
-            ${p.qrSupport ? `<button class="cyan small" onclick="openWhatsAppQR()" style="width:100%; margin-bottom:10px;">📷 Collega via QR Code Reale</button>` : ''}
+            <div class="btn-row">
+              <button class="cyan small" onclick="openChannelQR('${p.id}')">${qrBtnText}</button>
+              <button class="secondary small" onclick="quickConnectChannel('${p.id}')">⚡ Attiva canale</button>
+              <button class="secondary small" onclick="copyWebhook('${webhook}')">📋 Copia Webhook</button>
+            </div>
             <label>${p.fieldLabel}</label>
             <input id="cred-${p.id}" value="${existing?.credentials?.primary_id || ''}" placeholder="Inserisci ID / Email" />
             <label>Access Token / Chiave API</label>
             <input id="tok-${p.id}" type="password" value="${existing?.credentials?.access_token || ''}" placeholder="Token segreto" />
-            <div class="muted" style="margin-top:8px; word-break:break-all;">Webhook: <code>${webhook}</code></div>
+            <div class="webhook-box">Webhook: ${webhook}</div>
             <button class="small" style="margin-top:12px;" onclick="saveChannel('${p.id}')">Salva configurazione</button>
           </div>`;
       }).join('');
     }
 
-    async function openWhatsAppQR() {
+    function copyWebhook(url) {
+      navigator.clipboard?.writeText(url);
+      alert('Webhook copiato negli appunti!');
+    }
+
+    async function quickConnectChannel(platform) {
+      const primary_id = document.getElementById(`cred-${platform}`)?.value.trim() || 'quick-link';
+      await fetch('/api/smm/channels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({
+          platform,
+          account_label: platform.toUpperCase(),
+          credentials: { mode: 'quick_connect', primary_id },
+          active: true
+        })
+      });
+      await refreshAll();
+    }
+
+    async function openChannelQR(platformId) {
+      if (platformId === 'whatsapp') return openWhatsAppQR();
+      const p = PLATFORMS.find(x => x.id === platformId);
+      if (!p) return;
+      pendingQrPlatform = platformId;
+
       const modal = document.getElementById('qr-modal');
       const img = document.getElementById('qr-modal-img');
+      const title = document.getElementById('qr-modal-title');
+      const desc = document.getElementById('qr-modal-desc');
       const statusEl = document.getElementById('qr-modal-status');
+      const confirmBtn = document.getElementById('qr-confirm-btn');
       const logoutBtn = document.getElementById('qr-logout-btn');
 
+      title.textContent = `QR Rapido — ${p.name}`;
+      desc.textContent = 'Inquadra con il telefono per aprire la pagina ufficiale del canale, poi conferma qui.';
+      confirmBtn.classList.remove('hidden');
+      logoutBtn.classList.add('hidden');
+      statusEl.textContent = 'Generazione QR in corso...';
+      modal.classList.remove('hidden');
+
+      const res = await fetch(`/api/qr/link?url=${encodeURIComponent(p.connectUrl)}`, {
+        headers: { Authorization: `Bearer ${sessionToken}` }
+      }).then(r => r.json());
+
+      if (res.qr) {
+        img.src = res.qr;
+        img.classList.remove('hidden');
+        statusEl.textContent = p.connectUrl;
+      } else {
+        statusEl.textContent = 'Impossibile generare QR link.';
+      }
+    }
+
+    async function confirmLinkChannel() {
+      if (!pendingQrPlatform) return;
+      await quickConnectChannel(pendingQrPlatform);
+      closeQrModal();
+    }
+
+    async function openWhatsAppQR() {
+      pendingQrPlatform = 'whatsapp';
+      const modal = document.getElementById('qr-modal');
+      const img = document.getElementById('qr-modal-img');
+      const title = document.getElementById('qr-modal-title');
+      const desc = document.getElementById('qr-modal-desc');
+      const statusEl = document.getElementById('qr-modal-status');
+      const confirmBtn = document.getElementById('qr-confirm-btn');
+      const logoutBtn = document.getElementById('qr-logout-btn');
+
+      title.textContent = 'Collega WhatsApp con QR Code Reale';
+      desc.textContent = 'Apri WhatsApp sul telefono → Dispositivi collegati → Collega un dispositivo.';
+      confirmBtn.classList.add('hidden');
+      logoutBtn.classList.add('hidden');
       modal.classList.remove('hidden');
       img.classList.add('hidden');
-      logoutBtn.style.display = 'none';
       statusEl.textContent = 'Avvio sessione WhatsApp reale...';
 
       await fetch('/api/whatsapp/qr/start', {
@@ -525,7 +597,7 @@
           statusEl.textContent = 'Inquadra il QR code da WhatsApp sul telefono!';
         } else if (data.status === 'connected') {
           img.classList.add('hidden');
-          logoutBtn.style.display = 'inline-block';
+          logoutBtn.classList.remove('hidden');
           statusEl.textContent = `Collegato con successo (${data.connectedNumber || 'attivo'})!`;
           clearInterval(qrPollTimer);
           await refreshAll();
@@ -547,6 +619,7 @@
 
     function closeQrModal() {
       document.getElementById('qr-modal').classList.add('hidden');
+      pendingQrPlatform = null;
       if (qrPollTimer) { clearInterval(qrPollTimer); qrPollTimer = null; }
     }
 
