@@ -3,94 +3,123 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JARVIS Social Suite — AI Social Media Manager</title>
+  <title>JARVIS 3D — Social Media Manager Suite</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
-      --bg: #0b0d12;
-      --panel: #131722;
-      --panel-2: #1a2030;
-      --border: #262f45;
-      --text: #f3f4f6;
-      --muted: #9ca3af;
+      --bg: #07090f;
+      --glass: rgba(16, 21, 34, 0.74);
+      --glass-2: rgba(24, 31, 49, 0.78);
+      --border: rgba(245, 158, 11, 0.22);
+      --border-soft: rgba(255, 255, 255, 0.09);
+      --text: #f5f7fa;
+      --muted: #9aa4b2;
       --accent: #f59e0b;
-      --accent-soft: rgba(245, 158, 11, 0.14);
+      --accent-glow: rgba(245, 158, 11, 0.35);
+      --cyan: #38bdf8;
       --green: #10b981;
-      --blue: #3b82f6;
-      --red: #ef4444;
     }
     * { box-sizing: border-box; font-family: Inter, system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+    #bg-3d { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+    .layer { position: relative; z-index: 2; }
     .hidden { display: none !important; }
 
     /* AUTH */
     .auth-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
-    .auth-card { width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 32px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: 0.4px; margin-bottom: 8px; }
-    .brand span { color: var(--accent); }
-    input, textarea, select {
-      width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--border);
-      background: var(--panel-2); color: var(--text); font-size: 14px; outline: none;
+    .auth-card {
+      width: 100%; max-width: 430px; background: var(--glass); backdrop-filter: blur(18px);
+      border: 1px solid var(--border); border-radius: 22px; padding: 34px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 40px rgba(245, 158, 11, 0.08);
     }
-    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
-    button {
-      padding: 10px 16px; border-radius: 10px; border: none; background: var(--accent); color: #09090b;
-      font-weight: 700; font-size: 14px; cursor: pointer; transition: opacity .15s;
-    }
-    button:hover { opacity: 0.92; }
-    button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
-    button.small { padding: 7px 12px; font-size: 12.5px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 21px; letter-spacing: 0.6px; }
+    .brand span { color: var(--accent); text-shadow: 0 0 18px var(--accent-glow); }
 
-    /* LAYOUT */
-    .app-shell { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+    input, textarea, select {
+      width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--border-soft);
+      background: rgba(10, 14, 24, 0.85); color: var(--text); font-size: 14px; outline: none;
+    }
+    input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15); }
+    button {
+      padding: 10px 16px; border-radius: 10px; border: none; background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #09090b; font-weight: 700; font-size: 14px; cursor: pointer; transition: transform .15s, box-shadow .15s;
+    }
+    button:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(245, 158, 11, 0.28); }
+    button.secondary { background: var(--glass-2); color: var(--text); border: 1px solid var(--border-soft); box-shadow: none; }
+    button.small { padding: 7px 12px; font-size: 12.5px; }
+    button.cyan { background: linear-gradient(135deg, #0ea5e9, #38bdf8); color: #041018; }
+
+    /* APP SHELL */
+    .app-shell { display: grid; grid-template-columns: 255px 1fr; min-height: 100vh; }
     .sidebar {
-      background: var(--panel); border-right: 1px solid var(--border); padding: 22px 16px;
-      display: flex; flex-direction: column; gap: 8px;
+      background: rgba(10, 14, 23, 0.82); backdrop-filter: blur(18px);
+      border-right: 1px solid var(--border-soft); padding: 24px 16px; display: flex; flex-direction: column; gap: 8px;
     }
     .nav-btn {
-      width: 100%; text-align: left; background: transparent; color: var(--muted);
-      padding: 11px 14px; border-radius: 10px; font-weight: 600; display: flex; align-items: center; gap: 10px;
+      width: 100%; text-align: left; background: transparent; color: var(--muted); box-shadow: none;
+      padding: 11px 14px; border-radius: 11px; font-weight: 600; display: flex; align-items: center; gap: 10px;
     }
-    .nav-btn.active, .nav-btn:hover { background: var(--accent-soft); color: var(--accent); }
-    .sidebar-footer { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+    .nav-btn.active, .nav-btn:hover { background: rgba(245, 158, 11, 0.14); color: var(--accent); transform: none; }
+    .sidebar-footer { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border-soft); font-size: 13px; color: var(--muted); }
 
-    .main { padding: 28px; overflow-y: auto; max-width: 1160px; width: 100%; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; gap: 12px; flex-wrap: wrap; }
-    .pill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--panel-2); border: 1px solid var(--border); }
-    .pill.ok { color: var(--green); border-color: rgba(16,185,129,.35); background: rgba(16,185,129,.08); }
+    .main { padding: 28px; max-width: 1180px; width: 100%; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 12px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; background: var(--glass-2); border: 1px solid var(--border-soft);
+    }
+    .pill.ok { color: var(--green); border-color: rgba(16,185,129,.4); background: rgba(16,185,129,.12); }
 
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
-    .kpi-value { font-size: 28px; font-weight: 800; margin: 6px 0 4px; color: var(--text); }
+    .card {
+      background: var(--glass); backdrop-filter: blur(16px);
+      border: 1px solid var(--border-soft); border-radius: 16px; padding: 20px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    .kpi-value { font-size: 32px; font-weight: 800; margin: 6px 0 4px; color: #fff; text-shadow: 0 0 18px rgba(56, 189, 248, 0.35); }
     .muted { color: var(--muted); font-size: 13px; }
     label { display: block; font-size: 12.5px; color: var(--muted); margin: 12px 0 5px; font-weight: 600; }
 
     /* CHAT */
     .chat-box {
-      height: 56vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
-      padding: 16px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px;
+      height: 54vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+      padding: 16px; background: rgba(7, 9, 15, 0.72); border: 1px solid var(--border-soft); border-radius: 14px; margin-bottom: 12px;
     }
     .msg { padding: 12px 15px; border-radius: 12px; max-width: 82%; line-height: 1.5; white-space: pre-wrap; font-size: 14px; }
-    .msg.user { background: var(--accent); color: #09090b; align-self: flex-end; font-weight: 500; }
-    .msg.bot { background: var(--panel-2); border: 1px solid var(--border); align-self: flex-start; }
+    .msg.user { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #09090b; align-self: flex-end; font-weight: 500; }
+    .msg.bot { background: var(--glass-2); border: 1px solid var(--border-soft); align-self: flex-start; }
 
-    .tip-item { padding: 12px; background: var(--panel-2); border-radius: 10px; border-left: 3px solid var(--accent); margin-bottom: 10px; font-size: 13.5px; line-height: 1.45; }
+    .tip-item { padding: 12px; background: rgba(10, 14, 24, 0.7); border-radius: 10px; border-left: 3px solid var(--accent); margin-bottom: 10px; font-size: 13.5px; line-height: 1.45; }
+
+    /* MODAL QR */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(8px);
+      display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .modal-card {
+      width: 100%; max-width: 400px; background: var(--glass); border: 1px solid var(--border);
+      border-radius: 20px; padding: 26px; text-align: center;
+    }
+    #qr-modal-img { width: 250px; height: 250px; background: #fff; padding: 10px; border-radius: 14px; margin: 14px auto; display: block; }
+
     @media (max-width: 860px) {
       .app-shell { grid-template-columns: 1fr; }
-      .sidebar { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border); padding: 10px; }
+      .sidebar { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border-soft); padding: 10px; }
       .sidebar-footer { display: none; }
       .nav-btn { width: auto; white-space: nowrap; }
     }
   </style>
 </head>
 <body>
+  <canvas id="bg-3d"></canvas>
 
   <!-- SCHERMATA DI ACCESSO -->
-  <div id="auth-view" class="auth-wrap">
+  <div id="auth-view" class="auth-wrap layer">
     <div class="auth-card">
-      <div class="brand">⚡ <span>JARVIS</span> Social Suite</div>
-      <p class="muted" style="margin-top:0;">Gestisci WhatsApp, Email, Social, risposte automatiche e Ads da un'unica dashboard.</p>
+      <div class="brand">⚡ <span>JARVIS</span> 3D SUITE</div>
+      <p class="muted" style="margin-top:6px;">Social Media Manager AI · Collega WhatsApp via QR reale, gestisci regole, Ads e automazioni.</p>
       <label for="email">Email</label>
       <input type="email" id="email" placeholder="nome@azienda.it" />
       <label for="password">Password</label>
@@ -103,12 +132,12 @@
     </div>
   </div>
 
-  <!-- DASHBOARD PRINCIPALE -->
-  <div id="app-view" class="app-shell hidden">
+  <!-- DASHBOARD -->
+  <div id="app-view" class="app-shell layer hidden">
     <aside class="sidebar">
-      <div class="brand" style="padding: 4px 10px 16px;">⚡ <span>JARVIS</span> SMM</div>
+      <div class="brand" style="padding: 4px 10px 16px;">⚡ <span>JARVIS</span> 3D</div>
       <button class="nav-btn active" onclick="showTab('dashboard', this)">📊 Dashboard</button>
-      <button class="nav-btn" onclick="showTab('channels', this)">🔌 Canali Collegati</button>
+      <button class="nav-btn" onclick="showTab('channels', this)">📱 Canali & QR Code</button>
       <button class="nav-btn" onclick="showTab('rules', this)">🤖 Regole Auto-Reply</button>
       <button class="nav-btn" onclick="showTab('ads', this)">🚀 Ads & Crescita</button>
       <button class="nav-btn" onclick="showTab('assistant', this)">💬 Assistente AI</button>
@@ -122,8 +151,8 @@
     <main class="main">
       <div class="topbar">
         <div>
-          <h2 id="page-title" style="margin:0;">Dashboard Social Media Manager</h2>
-          <div class="muted">Controllo centrale delle automazioni multi-canale</div>
+          <h2 style="margin:0;">Social Media Manager Control Center</h2>
+          <div class="muted">Automazioni multi-canale, QR pairing e campagne Ads</div>
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <span class="pill ok" id="credits-badge">Crediti: --</span>
@@ -131,7 +160,7 @@
         </div>
       </div>
 
-      <!-- TAB 1: DASHBOARD -->
+      <!-- TAB DASHBOARD -->
       <section id="tab-dashboard">
         <div class="grid-3">
           <div class="card">
@@ -140,9 +169,9 @@
             <div class="muted">WhatsApp, Email e Social</div>
           </div>
           <div class="card">
-            <div class="muted">Regole Configurate</div>
+            <div class="muted">Regole AI Attive</div>
             <div class="kpi-value" id="kpi-rules">0</div>
-            <div class="muted">Risposte automatiche AI</div>
+            <div class="muted">Auto-reply per piattaforma</div>
           </div>
           <div class="card">
             <div class="muted">Campagne Ads</div>
@@ -153,35 +182,35 @@
 
         <div class="grid-2">
           <div class="card">
-            <h3 style="margin-top:0;">Stato rapido dei canali</h3>
+            <h3 style="margin-top:0;">Stato rapido canali</h3>
             <div id="dashboard-channels-list" class="muted">Caricamento...</div>
           </div>
           <div class="card">
             <h3 style="margin-top:0;">Azioni rapide</h3>
             <div style="display:flex; flex-direction:column; gap:10px;">
-              <button onclick="showTab('channels')">Collega un nuovo canale (WhatsApp / Email / Social)</button>
-              <button class="secondary" onclick="showTab('rules')">Imposta regole di risposta per piattaforma</button>
-              <button class="secondary" onclick="showTab('ads')">Crea bozza campagna Ads & leggi consigli crescita</button>
+              <button class="cyan" onclick="openWhatsAppQR()">📷 Collega WhatsApp con QR Code Reale</button>
+              <button onclick="showTab('rules')">Imposta regole di risposta per piattaforma</button>
+              <button class="secondary" onclick="showTab('ads')">Crea campagna Ads & consigli di crescita</button>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- TAB 2: CANALI -->
+      <!-- TAB CANALI -->
       <section id="tab-channels" class="hidden">
         <div class="grid-2" id="channels-grid"></div>
       </section>
 
-      <!-- TAB 3: REGOLE DI RISPOSTA -->
+      <!-- TAB REGOLE -->
       <section id="tab-rules" class="hidden">
         <div class="card">
           <h3 style="margin-top:0;">Regole di risposta automatica per piattaforma</h3>
           <div class="grid-2">
             <div>
-              <label for="rule-platform">Piattaforma</label>
+              <label>Piattaforma</label>
               <select id="rule-platform" onchange="loadRuleIntoEditor()">
                 <option value="whatsapp">WhatsApp Business</option>
-                <option value="email">Email (Assistenza / Lead)</option>
+                <option value="email">Email</option>
                 <option value="instagram">Instagram DM & Commenti</option>
                 <option value="facebook">Facebook Messenger</option>
                 <option value="tiktok">TikTok Messaggi</option>
@@ -189,22 +218,19 @@
               </select>
             </div>
             <div>
-              <label for="rule-tone">Tono di voce</label>
+              <label>Tono di voce</label>
               <select id="rule-tone">
                 <option value="professionale">Professionale e chiaro</option>
                 <option value="amichevole">Amichevole e diretto</option>
-                <option value="vendita">Orientato alla conversione / vendita</option>
+                <option value="vendita">Orientato alla conversione</option>
                 <option value="supporto">Supporto clienti empatico</option>
               </select>
             </div>
           </div>
-
-          <label for="rule-keywords">Parole chiave trigger (separate da virgola)</label>
-          <input id="rule-keywords" placeholder="es. prezzo, orari, preventivo, prenotazione, spedizione" />
-
-          <label for="rule-text">Istruzioni dettagliate per l'AI</label>
-          <textarea id="rule-text" rows="7" placeholder="Descrivi cosa vendi, orari, listino indicativo, link prenotazione e come rispondere a domande frequenti..."></textarea>
-
+          <label>Parole chiave trigger (separate da virgola)</label>
+          <input id="rule-keywords" placeholder="prezzo, orari, prenotazione, preventivo" />
+          <label>Istruzioni per l'AI</label>
+          <textarea id="rule-text" rows="7" placeholder="Descrivi servizi, prezzi, orari, link e comportamento automatico..."></textarea>
           <div style="display:flex; gap:10px; align-items:center; margin-top:14px;">
             <button onclick="savePlatformRule()">Salva regole su Supabase</button>
             <span id="rule-status" class="muted"></span>
@@ -212,20 +238,20 @@
         </div>
       </section>
 
-      <!-- TAB 4: ADS & CRESCITA -->
+      <!-- TAB ADS -->
       <section id="tab-ads" class="hidden">
         <div class="grid-2">
           <div class="card">
             <h3 style="margin-top:0;">Crea bozza campagna Ads</h3>
             <label>Nome campagna</label>
-            <input id="ad-name" placeholder="es. Promo Primavera - Lead Locali" />
+            <input id="ad-name" placeholder="es. Promo Weekend - Nuovi Clienti" />
             <div class="grid-2">
               <div>
                 <label>Piattaforma</label>
                 <select id="ad-platform">
                   <option value="meta">Meta Ads (IG + FB)</option>
                   <option value="tiktok">TikTok Ads</option>
-                  <option value="google">Google Search / YouTube</option>
+                  <option value="google">Google / YouTube</option>
                   <option value="linkedin">LinkedIn Ads</option>
                 </select>
               </div>
@@ -242,34 +268,33 @@
               <option value="Vendite Sito Web">Vendite Sito Web</option>
             </select>
             <label>Pubblico target</label>
-            <input id="ad-audience" placeholder="es. 25-50 anni, raggio 15 km, interessati a..." />
-            <label>Testo annuncio (Copy)</label>
-            <textarea id="ad-copy" rows="4" placeholder="Hook iniziale + beneficio + call to action..."></textarea>
-            <button onclick="saveAdCampaign()" style="margin-top:12px;">Salva bozza campagna</button>
+            <input id="ad-audience" placeholder="es. 25-50 anni, raggio 15 km" />
+            <label>Copy annuncio</label>
+            <textarea id="ad-copy" rows="4" placeholder="Hook + beneficio + CTA..."></textarea>
+            <button onclick="saveAdCampaign()" style="margin-top:12px;">Salva bozza</button>
             <span id="ad-status" class="muted" style="margin-left:10px;"></span>
           </div>
 
           <div class="card">
             <h3 style="margin-top:0;">Consigli per aumentare fan e visibilità</h3>
-            <div class="tip-item"><strong>Regola dei primi 3 secondi:</strong> nei Reel e TikTok apri sempre con un problema concreto o una promessa chiara a schermo.</div>
-            <div class="tip-item"><strong>Commento → DM automatico:</strong> invita a commentare una parola chiave (es. “INFO”) e fai rispondere il bot con il link diretto.</div>
-            <div class="tip-item"><strong>Frequenza costante:</strong> pubblica 3–4 contenuti brevi a settimana (1 educativo, 1 dietro le quinte, 1 caso reale/recensione, 1 offerta).</div>
-            <div class="tip-item"><strong>Ripartisci le Ads:</strong> testa sempre almeno 2 creatività diverse con budget ridotto per 5 giorni prima di scalare quella con costo per messaggio più basso.</div>
+            <div class="tip-item"><strong>Primi 3 secondi:</strong> nei Reel e TikTok mostra subito il risultato o un hook chiaro a schermo.</div>
+            <div class="tip-item"><strong>Commento → DM automatico:</strong> invita a scrivere una parola chiave (es. "INFO") per attivare la risposta del bot.</div>
+            <div class="tip-item"><strong>Test Ads rapido:</strong> lancia sempre 2 creatività con budget basso per 5 giorni e scala solo quella con costo per messaggio inferiore.</div>
             <h4 style="margin:18px 0 8px;">Campagne salvate</h4>
             <div id="ads-list" class="muted">Nessuna campagna salvata.</div>
           </div>
         </div>
       </section>
 
-      <!-- TAB 5: ASSISTENTE AI -->
+      <!-- TAB ASSISTENTE AI -->
       <section id="tab-assistant" class="hidden">
         <div class="card">
           <div id="chat-box" class="chat-box">
-            <div class="msg bot">Ciao! Sono JARVIS. Posso creare copy per le tue campagne Ads, aggiornare le regole WhatsApp, generare video promozionali MP4, pubblicare landing page o collegare Google Calendar.</div>
+            <div class="msg bot">Ciao! Sono JARVIS. Posso creare copy Ads, aggiornare le regole WhatsApp, pubblicare landing page, generare video MP4 o collegare Google Calendar.</div>
           </div>
           <div style="display:flex; gap:8px;">
             <button class="secondary" onclick="startVoice()">🎤</button>
-            <input id="prompt-input" placeholder="Es: Scrivimi 3 hook per un Reel / Aggiorna le regole WhatsApp..." onkeydown="if(event.key==='Enter') sendMessage()" />
+            <input id="prompt-input" placeholder="Chiedi qualcosa a JARVIS..." onkeydown="if(event.key==='Enter') sendMessage()" />
             <button onclick="sendMessage()">Invia</button>
           </div>
         </div>
@@ -277,17 +302,101 @@
     </main>
   </div>
 
+  <!-- MODALE QR CODE REALE -->
+  <div id="qr-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h3 id="qr-modal-title" style="margin:0;">Collega WhatsApp con QR Code</h3>
+      <p id="qr-modal-desc" class="muted" style="margin:8px 0 4px;">Apri WhatsApp sul telefono → Dispositivi collegati → Collega un dispositivo.</p>
+      <img id="qr-modal-img" class="hidden" alt="QR Code reale" />
+      <p id="qr-modal-status" style="color:var(--accent); font-size:13.5px; min-height:20px;"></p>
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:12px;">
+        <button class="secondary small" onclick="closeQrModal()">Chiudi</button>
+        <button class="secondary small" id="qr-logout-btn" onclick="logoutWhatsAppQR()" style="display:none;">Scollega</button>
+      </div>
+    </div>
+  </div>
+
   <script>
+    // ======================================================
+    // SCENA 3D DI SFONDO (THREE.JS)
+    // ======================================================
+    (function init3D() {
+      const canvas = document.getElementById('bg-3d');
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.z = 8.5;
+
+      // Nucleo wireframe dorato
+      const coreGeo = new THREE.IcosahedronGeometry(2.3, 1);
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true, transparent: true, opacity: 0.22 });
+      const core = new THREE.Mesh(coreGeo, coreMat);
+      core.position.set(2.8, 0.2, -1);
+      scene.add(core);
+
+      // Anello orbitale ciano
+      const ringGeo = new THREE.TorusGeometry(3.4, 0.025, 16, 100);
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.4 });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = Math.PI / 2.6;
+      ring.position.copy(core.position);
+      scene.add(ring);
+
+      // Particelle nello spazio
+      const count = 420;
+      const positions = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 26;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 16;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 14 - 2;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const pMat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.055, transparent: true, opacity: 0.55 });
+      const particles = new THREE.Points(pGeo, pMat);
+      scene.add(particles);
+
+      let mouseX = 0, mouseY = 0;
+      window.addEventListener('mousemove', (e) => {
+        mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+        mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+      });
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        core.rotation.y += 0.0025;
+        core.rotation.x += 0.0012;
+        ring.rotation.z -= 0.003;
+        particles.rotation.y += 0.0005;
+        camera.position.x += (mouseX * 0.6 - camera.position.x) * 0.03;
+        camera.position.y += (-mouseY * 0.4 - camera.position.y) * 0.03;
+        camera.lookAt(0, 0, 0);
+        renderer.render(scene, camera);
+      }
+      animate();
+    })();
+
+    // ======================================================
+    // LOGICA APP & SUPABASE
+    // ======================================================
     const PLATFORMS = [
-      { id: 'whatsapp', name: 'WhatsApp Business', fieldLabel: 'Phone Number ID', desc: 'Risposte automatiche ai clienti su WhatsApp Cloud API.' },
-      { id: 'email', name: 'Email (SMTP / IMAP)', fieldLabel: 'Indirizzo Email mittente', desc: 'Auto-risposta a richieste informazioni e lead in ingresso.' },
-      { id: 'instagram', name: 'Instagram DM', fieldLabel: 'Instagram Account ID', desc: 'Automazione risposte per messaggi diretti e commenti.' },
-      { id: 'facebook', name: 'Facebook Messenger', fieldLabel: 'Page ID', desc: 'Gestione automatica inbox pagina Facebook.' },
-      { id: 'tiktok', name: 'TikTok Business', fieldLabel: 'TikTok Account ID', desc: 'Risposte ai messaggi e acquisizione lead da video.' },
-      { id: 'linkedin', name: 'LinkedIn', fieldLabel: 'Organization ID', desc: 'Gestione messaggi B2B e richieste di contatto.' }
+      { id: 'whatsapp', name: 'WhatsApp Business', fieldLabel: 'Phone Number ID (opzionale)', desc: 'Collega con QR Code reale oppure inserisci credenziali Meta Cloud API.', qrSupport: true },
+      { id: 'email', name: 'Email (SMTP / IMAP)', fieldLabel: 'Indirizzo Email', desc: 'Auto-risposta a richieste informazioni e lead.' },
+      { id: 'instagram', name: 'Instagram DM', fieldLabel: 'Instagram Account ID', desc: 'Risposte automatiche ai DM e commenti.' },
+      { id: 'facebook', name: 'Facebook Messenger', fieldLabel: 'Page ID', desc: 'Automazione inbox pagina Facebook.' },
+      { id: 'tiktok', name: 'TikTok Business', fieldLabel: 'TikTok Account ID', desc: 'Gestione messaggi e lead da video.' },
+      { id: 'linkedin', name: 'LinkedIn', fieldLabel: 'Organization ID', desc: 'Gestione contatti B2B e messaggi.' }
     ];
 
-    let sb, sessionToken = null, currentUserId = null, history = [];
+    let sb, sessionToken = null, currentUserId = null, history = [], qrPollTimer = null;
     let state = { channels: [], rules: [], ads: [] };
 
     async function init() {
@@ -345,7 +454,6 @@
         document.getElementById('credits-badge').textContent = `Crediti: ${me.profile.credits}`;
         document.getElementById('plan-badge').textContent = `Piano: ${(me.profile.plan || 'free').toUpperCase()}`;
       }
-
       state = smm;
       renderDashboard();
       renderChannels();
@@ -357,20 +465,18 @@
       document.getElementById('kpi-channels').textContent = state.channels.filter(c => c.active).length;
       document.getElementById('kpi-rules').textContent = state.rules.length;
       document.getElementById('kpi-ads').textContent = state.ads.length;
-
       const list = document.getElementById('dashboard-channels-list');
       if (!state.channels.length) {
-        list.innerHTML = 'Nessun canale collegato ancora. Vai in <strong>Canali Collegati</strong> per iniziare.';
+        list.innerHTML = 'Nessun canale attivo. Usa <strong>Collega WhatsApp con QR Code Reale</strong> per iniziare.';
         return;
       }
       list.innerHTML = state.channels.map(c =>
-        `<div style="margin-bottom:8px;"><strong>${c.platform.toUpperCase()}</strong> — ${c.active ? '🟢 Attivo' : '⚪ Disattivo'}</div>`
+        `<div style="margin-bottom:8px;"><strong>${c.account_label || c.platform.toUpperCase()}</strong> — ${c.active ? '🟢 Attivo' : '⚪ Disattivo'}</div>`
       ).join('');
     }
 
     function renderChannels() {
-      const grid = document.getElementById('channels-grid');
-      grid.innerHTML = PLATFORMS.map(p => {
+      document.getElementById('channels-grid').innerHTML = PLATFORMS.map(p => {
         const existing = state.channels.find(c => c.platform === p.id);
         const webhook = `${window.location.origin}/api/${p.id}/webhook/${currentUserId}`;
         return `
@@ -380,14 +486,68 @@
               <span class="pill ${existing?.active ? 'ok' : ''}">${existing?.active ? 'Collegato' : 'Da collegare'}</span>
             </div>
             <p class="muted">${p.desc}</p>
+            ${p.qrSupport ? `<button class="cyan small" onclick="openWhatsAppQR()" style="width:100%; margin-bottom:10px;">📷 Collega via QR Code Reale</button>` : ''}
             <label>${p.fieldLabel}</label>
             <input id="cred-${p.id}" value="${existing?.credentials?.primary_id || ''}" placeholder="Inserisci ID / Email" />
             <label>Access Token / Chiave API</label>
             <input id="tok-${p.id}" type="password" value="${existing?.credentials?.access_token || ''}" placeholder="Token segreto" />
             <div class="muted" style="margin-top:8px; word-break:break-all;">Webhook: <code>${webhook}</code></div>
-            <button class="small" style="margin-top:12px;" onclick="saveChannel('${p.id}')">Salva canale</button>
+            <button class="small" style="margin-top:12px;" onclick="saveChannel('${p.id}')">Salva configurazione</button>
           </div>`;
       }).join('');
+    }
+
+    async function openWhatsAppQR() {
+      const modal = document.getElementById('qr-modal');
+      const img = document.getElementById('qr-modal-img');
+      const statusEl = document.getElementById('qr-modal-status');
+      const logoutBtn = document.getElementById('qr-logout-btn');
+
+      modal.classList.remove('hidden');
+      img.classList.add('hidden');
+      logoutBtn.style.display = 'none';
+      statusEl.textContent = 'Avvio sessione WhatsApp reale...';
+
+      await fetch('/api/whatsapp/qr/start', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${sessionToken}` }
+      });
+
+      if (qrPollTimer) clearInterval(qrPollTimer);
+      qrPollTimer = setInterval(async () => {
+        const data = await fetch('/api/whatsapp/qr/status', {
+          headers: { Authorization: `Bearer ${sessionToken}` }
+        }).then(r => r.json());
+
+        if (data.status === 'qr_ready' && data.qr) {
+          img.src = data.qr;
+          img.classList.remove('hidden');
+          statusEl.textContent = 'Inquadra il QR code da WhatsApp sul telefono!';
+        } else if (data.status === 'connected') {
+          img.classList.add('hidden');
+          logoutBtn.style.display = 'inline-block';
+          statusEl.textContent = `Collegato con successo (${data.connectedNumber || 'attivo'})!`;
+          clearInterval(qrPollTimer);
+          await refreshAll();
+        } else if (data.status === 'logged_out') {
+          statusEl.textContent = 'Dispositivo scollegato.';
+          clearInterval(qrPollTimer);
+        }
+      }, 2000);
+    }
+
+    async function logoutWhatsAppQR() {
+      await fetch('/api/whatsapp/qr/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${sessionToken}` }
+      });
+      closeQrModal();
+      await refreshAll();
+    }
+
+    function closeQrModal() {
+      document.getElementById('qr-modal').classList.add('hidden');
+      if (qrPollTimer) { clearInterval(qrPollTimer); qrPollTimer = null; }
     }
 
     async function saveChannel(platform) {
@@ -398,7 +558,7 @@
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
         body: JSON.stringify({
           platform,
-          account_label: platform,
+          account_label: platform.toUpperCase(),
           credentials: { primary_id, access_token, phone_number_id: primary_id },
           active: true
         })
@@ -412,7 +572,6 @@
       document.getElementById('rule-tone').value = rule?.tone || 'professionale';
       document.getElementById('rule-keywords').value = (rule?.keywords || []).join(', ');
       document.getElementById('rule-text').value = rule?.system_rules || '';
-      document.getElementById('rule-status').textContent = '';
     }
 
     async function savePlatformRule() {
@@ -421,13 +580,12 @@
       const keywords = document.getElementById('rule-keywords').value.split(',').map(s => s.trim()).filter(Boolean);
       const system_rules = document.getElementById('rule-text').value.trim();
       if (!system_rules) return;
-
       const res = await fetch('/api/smm/rules', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
         body: JSON.stringify({ platform, tone, keywords, system_rules, active: true })
       });
-      document.getElementById('rule-status').textContent = res.ok ? 'Regole salvate su Supabase!' : 'Errore nel salvataggio.';
+      document.getElementById('rule-status').textContent = res.ok ? 'Regole salvate su Supabase!' : 'Errore salvataggio.';
       await refreshAll();
     }
 
@@ -454,7 +612,7 @@
       const el = document.getElementById('ads-list');
       if (!state.ads.length) { el.textContent = 'Nessuna campagna salvata.'; return; }
       el.innerHTML = state.ads.map(a =>
-        `<div style="padding:10px; border:1px solid var(--border); border-radius:10px; margin-bottom:8px;">
+        `<div style="padding:10px; border:1px solid var(--border-soft); border-radius:10px; margin-bottom:8px;">
           <strong>${a.name}</strong> · ${a.platform.toUpperCase()} (€${a.daily_budget}/g)<br>
           <span class="muted">${a.objective}</span>
         </div>`
