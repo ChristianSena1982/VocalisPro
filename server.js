@@ -2,6 +2,14 @@ import express from 'express';
 import { createClient } from '@supabase/supabase-js';
 import Groq from 'groq-sdk';
 import { google } from 'googleapis';
+import makeWASocket, {
+  useMultiFileAuthState,
+  DisconnectReason,
+  fetchLatestBaileysVersion
+} from '@whiskeysockets/baileys';
+import QRCode from 'qrcode';
+import fs from 'fs';
+import path from 'path';
 
 const app = express();
 app.use(express.json({ limit: '5mb' }));
@@ -20,8 +28,10 @@ const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SER
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 const MODEL_NAME = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 const BASE_URL = (process.env.BASE_URL || '').replace(/\/+$/, '');
-
 const ALLOWED_PLATFORMS = ['whatsapp', 'email', 'instagram', 'facebook', 'tiktok', 'linkedin'];
+
+// Mappa in memoria delle sessioni WhatsApp QR attive per singolo utente
+const waSessions = new Map();
 
 function getOAuthClient() {
   return new google.auth.OAuth2(
@@ -49,7 +59,177 @@ app.get('/api/config', (req, res) => {
   });
 });
 
-// Callback OAuth Google Calendar
+// ======================================================
+// MOTORE WHATSAPP QR CODE REALE (BAILEYS)
+// ======================================================
+async function startWhatsAppQRSession(userId) {
+  const authDir = path.join(process.cwd(), 'wa_auth', userId);
+  fs.mkdirSync(authDir, { recursive: true });
+
+  const { state, saveCreds } = await useMultiFileAuthState(authDir);
+  const { version } = await fetchLatestBaileysVersion();
+
+  const sessionState = {
+    status: 'connecting',
+    qr: null,
+    sock: null,
+    connectedNumber: null
+  };
+  waSessions.set(userId, sessionState);
+
+  const sock = makeWASocket({
+    version,
+    auth: state,
+    printQRInTerminal: false,
+    browser: ['JARVIS Social Suite', 'Chrome', '2.0.0']
+  });
+
+  sessionState.sock = sock;
+  sock.ev.on('creds.update', saveCreds);
+
+  sock.ev.on('connection.update', async (update) => {
+    const { connection, lastDisconnect, qr } = update;
+
+    if (qr) {
+      sessionState.qr = await QRCode.toDataURL(qr, { margin: 2, width: 320 });
+      sessionState.status = 'qr_ready';
+    }
+
+    if (connection === 'open') {
+      sessionState.qr = null;
+      sessionState.status = 'connected';
+      sessionState.connectedNumber = sock.user?.id?.split(':')[0] || 'Collegato';
+
+      await supabase.from('social_channels').upsert({
+        user_id: userId,
+        platform: 'whatsapp',
+        account_label: `WhatsApp (${sessionState.connectedNumber})`,
+        credentials: { mode: 'qr_baileys', number: sessionState.connectedNumber },
+        webhook_url: `${BASE_URL}/api/whatsapp/webhook/${userId}`,
+        active: true,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id,platform' });
+    }
+
+    if (connection === 'close') {
+      const statusCode = lastDisconnect?.error?.output?.statusCode;
+      const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+      sessionState.status = shouldReconnect ? 'reconnecting' : 'logged_out';
+      sessionState.qr = null;
+
+      if (shouldReconnect) {
+        setTimeout(() => startWhatsAppQRSession(userId), 3000);
+      } else {
+        waSessions.delete(userId);
+      }
+    }
+  });
+
+  // Risposta automatica AI ai messaggi in arrivo sul numero collegato via QR
+  sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    if (type !== 'notify') return;
+    const msg = messages[0];
+    if (!msg?.message || msg.key.fromMe) return;
+
+    const incomingText =
+      msg.message.conversation ||
+      msg.message.extendedTextMessage?.text ||
+      '';
+    if (!incomingText) return;
+
+    const jid = msg.key.remoteJid;
+    if (!jid || jid.endsWith('@g.us')) return; // ignora i gruppi
+
+    const [{ data: rule }, { data: bot }] = await Promise.all([
+      supabase.from('automation_rules').select('*').eq('user_id', userId).eq('platform', 'whatsapp').single(),
+      supabase.from('whatsapp_bots').select('*').eq('user_id', userId).single()
+    ]);
+
+    const isActive = rule ? rule.active : bot?.active;
+    const systemRules = rule?.system_rules || bot?.system_rules;
+    const toneInstruction = rule?.tone ? `Tono richiesto: ${rule.tone}.` : '';
+
+    if (!isActive || !systemRules) return;
+
+    try {
+      const completion = await groq.chat.completions.create({
+        model: MODEL_NAME,
+        messages: [
+          {
+            role: 'system',
+            content: `Sei l'assistente WhatsApp automatico di questo account. ${toneInstruction}\nSegui rigorosamente queste regole:\n${systemRules}\nRispondi in modo chiaro, utile e naturale nella lingua del cliente.`
+          },
+          { role: 'user', content: incomingText }
+        ],
+        temperature: 0.3
+      });
+
+      const reply = completion.choices?.[0]?.message?.content?.trim();
+      if (reply) {
+        await sock.sendMessage(jid, { text: reply });
+      }
+    } catch (err) {
+      console.error('Errore auto-reply WA QR:', err.message);
+    }
+  });
+
+  return sessionState;
+}
+
+app.post('/api/whatsapp/qr/start', requireAuth, async (req, res) => {
+  const userId = req.user.id;
+  try {
+    let s = waSessions.get(userId);
+    if (!s || s.status === 'logged_out') {
+      s = await startWhatsAppQRSession(userId);
+    }
+    res.json({ status: s.status, qr: s.qr, connectedNumber: s.connectedNumber });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/whatsapp/qr/status', requireAuth, (req, res) => {
+  const s = waSessions.get(req.user.id);
+  if (!s) return res.json({ status: 'disconnected', qr: null, connectedNumber: null });
+  res.json({ status: s.status, qr: s.qr, connectedNumber: s.connectedNumber });
+});
+
+app.post('/api/whatsapp/qr/logout', requireAuth, async (req, res) => {
+  const userId = req.user.id;
+  const s = waSessions.get(userId);
+  if (s?.sock) {
+    try { await s.sock.logout(); } catch {}
+  }
+  waSessions.delete(userId);
+  const authDir = path.join(process.cwd(), 'wa_auth', userId);
+  fs.rmSync(authDir, { recursive: true, force: true });
+
+  await supabase.from('social_channels').upsert({
+    user_id: userId,
+    platform: 'whatsapp',
+    active: false,
+    updated_at: new Date().toISOString()
+  }, { onConflict: 'user_id,platform' });
+
+  res.json({ status: 'logged_out' });
+});
+
+// QR Code reale per aprire link di autorizzazione / onboarding sul telefono
+app.get('/api/qr/link', requireAuth, async (req, res) => {
+  const url = String(req.query.url || '').trim();
+  if (!url) return res.status(400).json({ error: 'URL mancante' });
+  try {
+    const dataUrl = await QRCode.toDataURL(url, { margin: 2, width: 260 });
+    res.json({ qr: dataUrl });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ======================================================
+// CALLBACK GOOGLE CALENDAR & HOSTING SITI
+// ======================================================
 app.get('/api/oauth/google/callback', async (req, res) => {
   const { code, state: userId } = req.query;
   if (!code || !userId) return res.status(400).send('Parametri mancanti');
@@ -72,7 +252,6 @@ app.get('/api/oauth/google/callback', async (req, res) => {
   }
 });
 
-// Hosting siti pubblicati dagli utenti
 app.get('/s/:slug', async (req, res) => {
   const { data } = await supabase
     .from('user_sites')
@@ -85,7 +264,9 @@ app.get('/s/:slug', async (req, res) => {
   res.send(data.html_code);
 });
 
-// Verifica Webhook WhatsApp Cloud API per singolo utente
+// ======================================================
+// WEBHOOK WHATSAPP CLOUD API (FALLBACK UFFICIALE META)
+// ======================================================
 app.get('/api/whatsapp/webhook/:userId', async (req, res) => {
   const mode = req.query['hub.mode'];
   const token = req.query['hub.verify_token'];
@@ -98,23 +279,17 @@ app.get('/api/whatsapp/webhook/:userId', async (req, res) => {
     .single();
 
   const expectedToken = bot?.verify_token || process.env.WHATSAPP_VERIFY_TOKEN || 'jarvis_verify_token';
-
   if (mode === 'subscribe' && token === expectedToken) {
     return res.status(200).send(challenge);
   }
   return res.sendStatus(403);
 });
 
-// Ricezione messaggi WhatsApp e risposta automatica basata su regole (priorità a automation_rules, fallback su whatsapp_bots)
 app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
   res.sendStatus(200);
-
   try {
     const { userId } = req.params;
-    const entry = req.body?.entry?.[0];
-    const change = entry?.changes?.[0];
-    const msg = change?.value?.messages?.[0];
-
+    const msg = req.body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
     if (!msg || msg.type !== 'text') return;
 
     const incomingText = msg.text.body;
@@ -128,20 +303,13 @@ app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
     const isActive = rule ? rule.active : bot?.active;
     const systemRules = rule?.system_rules || bot?.system_rules;
     const toneInstruction = rule?.tone ? `Tono richiesto: ${rule.tone}.` : '';
-
     if (!isActive || !systemRules) return;
 
     const completion = await groq.chat.completions.create({
       model: MODEL_NAME,
       messages: [
-        {
-          role: 'system',
-          content: `Sei l'assistente WhatsApp automatico di questo account. ${toneInstruction}\nSegui rigorosamente queste regole e istruzioni:\n${systemRules}\nRispondi in modo chiaro, utile e naturale nella lingua del cliente.`
-        },
-        {
-          role: 'user',
-          content: incomingText
-        }
+        { role: 'system', content: `Sei l'assistente WhatsApp automatico. ${toneInstruction}\nRegole:\n${systemRules}` },
+        { role: 'user', content: incomingText }
       ],
       temperature: 0.3
     });
@@ -153,10 +321,7 @@ app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
     if (replyText && phoneNumberId && accessToken) {
       await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'Content-Type': 'application/json'
-        },
+        headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messaging_product: 'whatsapp',
           to: senderPhone,
@@ -169,15 +334,13 @@ app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
   }
 });
 
-// Tool 1: Google Calendar
+// ======================================================
+// TOOLS AI (CALENDAR, SITI, WHATSAPP, VIDEO)
+// ======================================================
 async function handleUserCalendar(userId, args, req) {
   if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
-    return {
-      status: 'OAUTH_NOT_CONFIGURED',
-      instruction: 'Google OAuth non è ancora configurato sul server. Informa l utente senza bloccarti.'
-    };
+    return { status: 'OAUTH_NOT_CONFIGURED', instruction: 'Google OAuth non ancora configurato sul server.' };
   }
-
   const { data: integration } = await supabase
     .from('user_integrations')
     .select('*')
@@ -194,7 +357,7 @@ async function handleUserCalendar(userId, args, req) {
       state: userId
     });
     req.authUrl = authUrl;
-    return { status: 'NOT_CONNECTED', auth_url: authUrl, instruction: 'Chiedi all utente di cliccare il link per autorizzare Google Calendar.' };
+    return { status: 'NOT_CONNECTED', auth_url: authUrl, instruction: 'Chiedi di autorizzare Google Calendar.' };
   }
 
   const oauth2Client = getOAuthClient();
@@ -205,7 +368,6 @@ async function handleUserCalendar(userId, args, req) {
   });
 
   const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
-
   if (args.action === 'create_event') {
     const event = await calendar.events.insert({
       calendarId: 'primary',
@@ -218,7 +380,6 @@ async function handleUserCalendar(userId, args, req) {
     });
     return { status: 'CREATED', event_link: event.data.htmlLink, summary: event.data.summary };
   }
-
   if (args.action === 'list_events') {
     const list = await calendar.events.list({
       calendarId: 'primary',
@@ -229,32 +390,24 @@ async function handleUserCalendar(userId, args, req) {
     });
     return { status: 'OK', events: list.data.items.map(e => ({ summary: e.summary, start: e.start })) };
   }
-
   return { status: 'CONNECTED' };
 }
 
-// Tool 2: Pubblicazione siti web
 async function deployUserSite(userId, args) {
   const cleanSlug = `${String(args.site_slug || 'sito').toLowerCase().replace(/[^a-z0-9-]/g, '-')}-${userId.slice(0, 5)}`;
-
   const { error } = await supabase.from('user_sites').upsert({
     user_id: userId,
     slug: cleanSlug,
     html_code: args.html_code,
     updated_at: new Date().toISOString()
   }, { onConflict: 'slug' });
-
   if (error) return { status: 'ERROR', message: error.message };
-
-  const liveUrl = `${BASE_URL}/s/${cleanSlug}`;
-  return { status: 'DEPLOYED', live_url: liveUrl };
+  return { status: 'DEPLOYED', live_url: `${BASE_URL}/s/${cleanSlug}` };
 }
 
-// Tool 3: Configurazione e attivazione assistente WhatsApp automatico (sincronizzato con automation_rules e social_channels)
 async function configureWhatsappBot(userId, args) {
   const verifyToken = args.verify_token || 'jarvis_verify_token';
   const isActive = args.active !== undefined ? args.active : true;
-
   const { data: existingBot } = await supabase
     .from('whatsapp_bots')
     .select('phone_number_id, access_token')
@@ -276,103 +429,55 @@ async function configureWhatsappBot(userId, args) {
 
   if (error) return { status: 'ERROR', message: error.message };
 
-  const webhookUrl = `${BASE_URL}/api/whatsapp/webhook/${userId}`;
-
-  await Promise.all([
-    supabase.from('automation_rules').upsert({
-      user_id: userId,
-      platform: 'whatsapp',
-      name: 'Auto-reply WhatsApp',
-      tone: 'professionale',
-      system_rules: args.system_rules,
-      active: isActive,
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'user_id,platform' }),
-    supabase.from('social_channels').upsert({
-      user_id: userId,
-      platform: 'whatsapp',
-      account_label: 'WhatsApp Business',
-      credentials: {
-        primary_id: finalPhoneId,
-        phone_number_id: finalPhoneId,
-        access_token: finalAccessToken
-      },
-      webhook_url: webhookUrl,
-      verify_token: verifyToken,
-      active: isActive,
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'user_id,platform' })
-  ]);
+  await supabase.from('automation_rules').upsert({
+    user_id: userId,
+    platform: 'whatsapp',
+    name: 'Auto-reply WhatsApp',
+    tone: 'professionale',
+    system_rules: args.system_rules,
+    active: isActive,
+    updated_at: new Date().toISOString()
+  }, { onConflict: 'user_id,platform' });
 
   return {
     status: 'CONFIGURED',
-    webhook_url: webhookUrl,
+    webhook_url: `${BASE_URL}/api/whatsapp/webhook/${userId}`,
     verify_token: verifyToken,
     has_credentials: Boolean(finalPhoneId && finalAccessToken)
   };
 }
 
-// Tool 4: Generazione Video AI (via Fal.ai Queue API)
 async function generateUserVideo(args) {
   if (!process.env.FAL_KEY) {
-    return {
-      status: 'MISSING_API_KEY',
-      instruction: 'Manca FAL_KEY nelle variabili d ambiente di Render. Avvisa l utente.'
-    };
+    return { status: 'MISSING_API_KEY', instruction: 'Manca FAL_KEY nelle variabili d ambiente.' };
   }
-
   const endpoint = 'https://queue.fal.run/fal-ai/minimax/video-01';
-
   const submitRes = await fetch(endpoint, {
     method: 'POST',
-    headers: {
-      'Authorization': `Key ${process.env.FAL_KEY}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      prompt: args.prompt,
-      prompt_optimizer: true
-    })
+    headers: { 'Authorization': `Key ${process.env.FAL_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt: args.prompt, prompt_optimizer: true })
   });
-
-  if (!submitRes.ok) {
-    const errText = await submitRes.text();
-    return { status: 'ERROR', message: `Errore avvio video: ${errText}` };
-  }
+  if (!submitRes.ok) return { status: 'ERROR', message: await submitRes.text() };
 
   const { request_id } = await submitRes.json();
-
   for (let i = 0; i < 30; i++) {
     await new Promise(r => setTimeout(r, 3000));
-
-    const statusRes = await fetch(`${endpoint}/requests/${request_id}/status`, {
+    const statusData = await fetch(`${endpoint}/requests/${request_id}/status`, {
       headers: { 'Authorization': `Key ${process.env.FAL_KEY}` }
-    });
-    const statusData = await statusRes.json();
+    }).then(r => r.json());
 
     if (statusData.status === 'COMPLETED') {
-      const resultRes = await fetch(`${endpoint}/requests/${request_id}`, {
+      const resultData = await fetch(`${endpoint}/requests/${request_id}`, {
         headers: { 'Authorization': `Key ${process.env.FAL_KEY}` }
-      });
-      const resultData = await resultRes.json();
-      const videoUrl = resultData?.video?.url;
-
-      if (videoUrl) {
-        return {
-          status: 'VIDEO_READY',
-          video_url: videoUrl,
-          instruction: 'Restituisci esattamente l URL del video nel messaggio così la chat renderizza il player MP4.'
-        };
+      }).then(r => r.json());
+      if (resultData?.video?.url) {
+        return { status: 'VIDEO_READY', video_url: resultData.video.url };
       }
-      return { status: 'ERROR', message: 'Render completato ma URL video assente.' };
+      return { status: 'ERROR', message: 'URL video assente.' };
     }
-
-    if (statusData.status === 'FAILED') {
-      return { status: 'ERROR', message: 'Generazione video fallita sul motore AI.' };
-    }
+    if (statusData.status === 'FAILED') return { status: 'ERROR', message: 'Generazione video fallita.' };
   }
-
-  return { status: 'TIMEOUT', message: 'Il video sta impiegando più del previsto. Riprova con un prompt più breve.' };
+  return { status: 'TIMEOUT', message: 'Timeout generazione video.' };
 }
 
 const tools = [
@@ -380,7 +485,7 @@ const tools = [
     type: 'function',
     function: {
       name: 'manage_calendar',
-      description: 'Collega Google Calendar se non connesso, legge gli appuntamenti o crea un nuovo appuntamento.',
+      description: 'Collega Google Calendar, legge o crea appuntamenti.',
       parameters: {
         type: 'object',
         properties: {
@@ -398,15 +503,10 @@ const tools = [
     type: 'function',
     function: {
       name: 'create_and_deploy_website',
-      description: `Genera e pubblica una pagina web HTML5/CSS/JS completa, moderna e responsive su un URL reale.
-Includi sempre navbar, hero, sezioni di contenuto ben strutturate (servizi, progetti/prodotti, contatti) e footer.
-Se viene richiesto il 3D, usa Three.js da CDN con illuminazione, materiali curati e movimento fluido, evitando sovrapposizioni che rendano il testo illeggibile.`,
+      description: 'Genera e pubblica una pagina web HTML5/CSS/JS completa.',
       parameters: {
         type: 'object',
-        properties: {
-          site_slug: { type: 'string' },
-          html_code: { type: 'string' }
-        },
+        properties: { site_slug: { type: 'string' }, html_code: { type: 'string' } },
         required: ['site_slug', 'html_code']
       }
     }
@@ -415,14 +515,14 @@ Se viene richiesto il 3D, usa Three.js da CDN con illuminazione, materiali curat
     type: 'function',
     function: {
       name: 'configure_whatsapp_bot',
-      description: 'Salva e attiva le regole di risposta automatica e le credenziali WhatsApp per l utente corrente, restituendo Webhook URL e Verify Token.',
+      description: 'Salva e attiva le regole di risposta automatica WhatsApp.',
       parameters: {
         type: 'object',
         properties: {
-          system_rules: { type: 'string', description: 'Regole dettagliate, FAQ, orari, tono e comportamenti per le risposte automatiche su WhatsApp' },
-          phone_number_id: { type: 'string', description: 'Phone Number ID di WhatsApp Cloud API se fornito dall utente' },
-          access_token: { type: 'string', description: 'Access Token di WhatsApp Cloud API se fornito dall utente' },
-          verify_token: { type: 'string', description: 'Token di verifica webhook opzionale' },
+          system_rules: { type: 'string' },
+          phone_number_id: { type: 'string' },
+          access_token: { type: 'string' },
+          verify_token: { type: 'string' },
           active: { type: 'boolean' }
         },
         required: ['system_rules']
@@ -433,15 +533,10 @@ Se viene richiesto il 3D, usa Three.js da CDN con illuminazione, materiali curat
     type: 'function',
     function: {
       name: 'generate_video',
-      description: 'Genera un video AI cinematografico in formato MP4 partendo da una descrizione dettagliata della scena e restituisce il link diretto al video.',
+      description: 'Genera un video AI MP4.',
       parameters: {
         type: 'object',
-        properties: {
-          prompt: {
-            type: 'string',
-            description: 'Descrizione dettagliata in inglese della scena, soggetto, movimenti di camera, illuminazione e stile visivo per ottenere la massima qualità.'
-          }
-        },
+        properties: { prompt: { type: 'string' } },
         required: ['prompt']
       }
     }
@@ -458,46 +553,31 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
     .eq('id', userId)
     .single();
 
-  if (profileError || !profile) {
-    return res.status(500).json({ reply: 'Errore lettura profilo utente.' });
-  }
+  if (profileError || !profile) return res.status(500).json({ reply: 'Errore lettura profilo.' });
 
   const wantsVideo = /video|clip|reel|animazione/i.test(message || '');
   const wantsWebsite = /sito|landing|pagina|3d|web/i.test(message || '');
-
   if (profile.credits <= 0 || (wantsVideo && profile.credits < 10)) {
-    return res.status(402).json({
-      reply: wantsVideo
-        ? 'Per generare un video servono almeno 10 crediti. Controlla il tuo saldo o ricarica il piano.'
-        : 'Hai esaurito i crediti gratuiti. Attiva il piano Pro per continuare.'
-    });
+    return res.status(402).json({ reply: 'Crediti insufficienti.' });
   }
 
   const cleanHistory = Array.isArray(history)
     ? history.slice(-4).map(m => ({
         role: m.role,
-        content: typeof m.content === 'string' && m.content.length > 1500
-          ? m.content.slice(0, 1500) + '... [troncato]'
-          : m.content
+        content: typeof m.content === 'string' && m.content.length > 1500 ? m.content.slice(0, 1500) + '...' : m.content
       }))
     : [];
 
   const messages = [
     {
       role: 'system',
-      content: `Sei JARVIS, un assistente AI operativo e autonomo per Social Media Manager. Data e ora attuale: ${new Date().toISOString()} (Fuso orario: Europe/Rome).
-Agisci sempre in modo concreto usando i tool disponibili invece di fare lunghe spiegazioni teoriche non richieste.
-- Se l'utente chiede di impostare, aggiornare o collegare un assistente/risponditore automatico per WhatsApp con regole specifiche, chiama subito configure_whatsapp_bot e poi mostra in modo chiaro Webhook URL, Verify Token e stato delle credenziali.
-- Se l'utente chiede un sito web, chiama subito create_and_deploy_website e restituisci il link pubblicato.
-- Se l'utente chiede di generare un video, chiama subito generate_video e restituisci il link MP4 pronto.
-- Se l'utente chiede agenda o appuntamenti, chiama manage_calendar.`
+      content: `Sei JARVIS, assistente AI operativo per Social Media Manager. Data: ${new Date().toISOString()} (Europe/Rome). Usa i tool disponibili in modo concreto.`
     },
     ...cleanHistory,
     { role: 'user', content: String(message || '').slice(0, 4000) }
   ];
 
   let creditCost = 1;
-
   try {
     for (let step = 0; step < 4; step++) {
       const completion = await groq.chat.completions.create({
@@ -510,51 +590,29 @@ Agisci sempre in modo concreto usando i tool disponibili invece di fare lunghe s
       });
 
       const responseMsg = completion.choices?.[0]?.message;
-      if (!responseMsg) {
-        return res.status(500).json({ reply: 'Risposta vuota dal modello AI.' });
-      }
-
+      if (!responseMsg) return res.status(500).json({ reply: 'Risposta vuota.' });
       messages.push(responseMsg);
 
       if (!responseMsg.tool_calls || responseMsg.tool_calls.length === 0) {
         const newCredits = Math.max(0, profile.credits - creditCost);
         await supabase.from('profiles').update({ credits: newCredits }).eq('id', userId);
-        return res.json({
-          reply: responseMsg.content || 'Fatto.',
-          auth_url: req.authUrl || null,
-          credits: newCredits
-        });
+        return res.json({ reply: responseMsg.content || 'Fatto.', auth_url: req.authUrl || null, credits: newCredits });
       }
 
       for (const toolCall of responseMsg.tool_calls) {
         let args = {};
-        try {
-          args = JSON.parse(toolCall.function.arguments || '{}');
-        } catch {
-          args = {};
-        }
+        try { args = JSON.parse(toolCall.function.arguments || '{}'); } catch {}
 
-        let result;
-        if (toolCall.function.name === 'manage_calendar') {
-          result = await handleUserCalendar(userId, args, req);
-        } else if (toolCall.function.name === 'create_and_deploy_website') {
-          result = await deployUserSite(userId, args);
-        } else if (toolCall.function.name === 'configure_whatsapp_bot') {
-          result = await configureWhatsappBot(userId, args);
-        } else if (toolCall.function.name === 'generate_video') {
+        let result = { status: 'UNKNOWN_TOOL' };
+        if (toolCall.function.name === 'manage_calendar') result = await handleUserCalendar(userId, args, req);
+        else if (toolCall.function.name === 'create_and_deploy_website') result = await deployUserSite(userId, args);
+        else if (toolCall.function.name === 'configure_whatsapp_bot') result = await configureWhatsappBot(userId, args);
+        else if (toolCall.function.name === 'generate_video') {
           result = await generateUserVideo(args);
-          if (result.status === 'VIDEO_READY') {
-            creditCost = 10;
-          }
-        } else {
-          result = { status: 'UNKNOWN_TOOL' };
+          if (result.status === 'VIDEO_READY') creditCost = 10;
         }
 
-        messages.push({
-          role: 'tool',
-          tool_call_id: toolCall.id,
-          content: JSON.stringify(result)
-        });
+        messages.push({ role: 'tool', tool_call_id: toolCall.id, content: JSON.stringify(result) });
       }
     }
 
@@ -562,232 +620,98 @@ Agisci sempre in modo concreto usando i tool disponibili invece di fare lunghe s
     await supabase.from('profiles').update({ credits: newCredits }).eq('id', userId);
     res.json({ reply: 'Azione completata.', credits: newCredits });
   } catch (err) {
-    console.error('Errore /api/jarvis:', err);
-    res.status(500).json({ reply: 'Errore elaborazione: ' + err.message });
+    res.status(500).json({ reply: 'Errore: ' + err.message });
   }
 });
 
-// --- ROTTE SOCIAL MEDIA MANAGER (SUPABASE) ---
-
-// Legge canali, regole di risposta e bozze campagne Ads dell'utente autenticato
+// ======================================================
+// ROTTE SOCIAL MEDIA MANAGER (SUPABASE)
+// ======================================================
 app.get('/api/smm/state', requireAuth, async (req, res) => {
   const userId = req.user.id;
-  try {
-    const [channelsRes, rulesRes, adsRes] = await Promise.all([
-      supabase.from('social_channels').select('*').eq('user_id', userId),
-      supabase.from('automation_rules').select('*').eq('user_id', userId),
-      supabase.from('ad_campaigns').select('*').eq('user_id', userId).order('created_at', { ascending: false })
-    ]);
-
-    res.json({
-      channels: channelsRes.data || [],
-      rules: rulesRes.data || [],
-      ads: adsRes.data || []
-    });
-  } catch (err) {
-    res.status(500).json({ error: err.message });
-  }
+  const [channelsRes, rulesRes, adsRes] = await Promise.all([
+    supabase.from('social_channels').select('*').eq('user_id', userId),
+    supabase.from('automation_rules').select('*').eq('user_id', userId),
+    supabase.from('ad_campaigns').select('*').eq('user_id', userId).order('created_at', { ascending: false })
+  ]);
+  res.json({
+    channels: channelsRes.data || [],
+    rules: rulesRes.data || [],
+    ads: adsRes.data || []
+  });
 });
 
-// Salva o aggiorna la connessione di un canale (WhatsApp, Email, IG, FB, TikTok, LinkedIn)
 app.post('/api/smm/channels', requireAuth, async (req, res) => {
   const userId = req.user.id;
   const { platform, account_label, credentials, verify_token, active } = req.body;
+  if (!ALLOWED_PLATFORMS.includes(platform)) return res.status(400).json({ error: 'Piattaforma non valida' });
 
-  if (!ALLOWED_PLATFORMS.includes(platform)) {
-    return res.status(400).json({ error: 'Piattaforma non supportata' });
-  }
-
-  const webhookUrl = `${BASE_URL}/api/${platform}/webhook/${userId}`;
-  const finalVerifyToken = verify_token || 'jarvis_verify_token';
-  const isActive = active !== false;
-
-  const { data, error } = await supabase
-    .from('social_channels')
-    .upsert({
-      user_id: userId,
-      platform,
-      account_label: account_label || platform.toUpperCase(),
-      credentials: credentials || {},
-      webhook_url: webhookUrl,
-      verify_token: finalVerifyToken,
-      active: isActive,
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'user_id,platform' })
-    .select()
-    .single();
+  const { data, error } = await supabase.from('social_channels').upsert({
+    user_id: userId,
+    platform,
+    account_label: account_label || platform.toUpperCase(),
+    credentials: credentials || {},
+    webhook_url: `${BASE_URL}/api/${platform}/webhook/${userId}`,
+    verify_token: verify_token || 'jarvis_verify_token',
+    active: active !== false,
+    updated_at: new Date().toISOString()
+  }, { onConflict: 'user_id,platform' }).select().single();
 
   if (error) return res.status(400).json({ error: error.message });
-
-  // Sincronizza whatsapp_bots per compatibilità con il webhook WhatsApp esistente
-  if (platform === 'whatsapp') {
-    await supabase.from('whatsapp_bots').upsert({
-      user_id: userId,
-      phone_number_id: credentials?.phone_number_id || credentials?.primary_id || null,
-      access_token: credentials?.access_token || null,
-      verify_token: finalVerifyToken,
-      active: isActive,
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'user_id' });
-  }
-
   res.json({ channel: data });
 });
 
-// Salva le regole di risposta automatica per una singola piattaforma
 app.post('/api/smm/rules', requireAuth, async (req, res) => {
   const userId = req.user.id;
-  const { platform, name, tone, system_rules, keywords, fallback_action, active } = req.body;
+  const { platform, name, tone, system_rules, keywords, active } = req.body;
+  if (!ALLOWED_PLATFORMS.includes(platform)) return res.status(400).json({ error: 'Piattaforma non valida' });
 
-  if (!ALLOWED_PLATFORMS.includes(platform)) {
-    return res.status(400).json({ error: 'Piattaforma non supportata' });
-  }
-  if (!system_rules || !String(system_rules).trim()) {
-    return res.status(400).json({ error: 'Le regole di risposta sono obbligatorie' });
-  }
-
-  const isActive = active !== false;
-
-  const { data, error } = await supabase
-    .from('automation_rules')
-    .upsert({
-      user_id: userId,
-      platform,
-      name: name || `Auto-reply ${platform}`,
-      tone: tone || 'professionale',
-      system_rules: String(system_rules).trim(),
-      keywords: Array.isArray(keywords) ? keywords : [],
-      fallback_action: fallback_action || 'chiedi_info',
-      active: isActive,
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'user_id,platform' })
-    .select()
-    .single();
+  const { data, error } = await supabase.from('automation_rules').upsert({
+    user_id: userId,
+    platform,
+    name: name || `Auto-reply ${platform}`,
+    tone: tone || 'professionale',
+    system_rules: String(system_rules || '').trim(),
+    keywords: Array.isArray(keywords) ? keywords : [],
+    active: active !== false,
+    updated_at: new Date().toISOString()
+  }, { onConflict: 'user_id,platform' }).select().single();
 
   if (error) return res.status(400).json({ error: error.message });
-
-  // Sincronizza whatsapp_bots se la regola riguarda WhatsApp
   if (platform === 'whatsapp') {
     await supabase.from('whatsapp_bots').upsert({
       user_id: userId,
-      system_rules: String(system_rules).trim(),
-      active: isActive,
+      system_rules: String(system_rules || '').trim(),
+      active: active !== false,
       updated_at: new Date().toISOString()
     }, { onConflict: 'user_id' });
   }
-
   res.json({ rule: data });
 });
 
-// Salva una nuova bozza di campagna Ads
 app.post('/api/smm/ads', requireAuth, async (req, res) => {
   const userId = req.user.id;
   const { name, platform, objective, daily_budget, target_audience, copy_text } = req.body;
-
-  if (!name || !String(name).trim()) {
-    return res.status(400).json({ error: 'Nome campagna obbligatorio' });
-  }
-
-  const { data, error } = await supabase
-    .from('ad_campaigns')
-    .insert({
-      user_id: userId,
-      name: String(name).trim(),
-      platform: platform || 'meta',
-      objective: objective || 'Messaggi WhatsApp / DM',
-      daily_budget: Number(daily_budget) || 10,
-      target_audience: target_audience || '',
-      copy_text: copy_text || '',
-      status: 'draft'
-    })
-    .select()
-    .single();
+  const { data, error } = await supabase.from('ad_campaigns').insert({
+    user_id: userId,
+    name: String(name || '').trim(),
+    platform: platform || 'meta',
+    objective: objective || 'Messaggi WhatsApp / DM',
+    daily_budget: Number(daily_budget) || 10,
+    target_audience: target_audience || '',
+    copy_text: copy_text || '',
+    status: 'draft'
+  }).select().single();
 
   if (error) return res.status(400).json({ error: error.message });
   res.json({ campaign: data });
 });
 
-// Endpoint generico per verifica e ricezione webhook delle altre piattaforme (email, instagram, facebook, tiktok, linkedin)
-app.get('/api/:platform/webhook/:userId', async (req, res) => {
-  const { platform, userId } = req.params;
-  if (!ALLOWED_PLATFORMS.includes(platform) || platform === 'whatsapp') {
-    return res.sendStatus(404);
-  }
-
-  const mode = req.query['hub.mode'];
-  const token = req.query['hub.verify_token'];
-  const challenge = req.query['hub.challenge'];
-
-  const { data: channel } = await supabase
-    .from('social_channels')
-    .select('verify_token')
-    .eq('user_id', userId)
-    .eq('platform', platform)
-    .single();
-
-  const expectedToken = channel?.verify_token || process.env.WHATSAPP_VERIFY_TOKEN || 'jarvis_verify_token';
-  if (mode === 'subscribe' && token === expectedToken) {
-    return res.status(200).send(challenge);
-  }
-  return res.sendStatus(403);
-});
-
-app.post('/api/:platform/webhook/:userId', async (req, res) => {
-  const { platform, userId } = req.params;
-  if (!ALLOWED_PLATFORMS.includes(platform) || platform === 'whatsapp') {
-    return res.sendStatus(404);
-  }
-
-  res.sendStatus(200);
-
-  try {
-    const { data: rule } = await supabase
-      .from('automation_rules')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('platform', platform)
-      .eq('active', true)
-      .single();
-
-    if (!rule) return;
-
-    const incomingText =
-      req.body?.message ||
-      req.body?.text ||
-      req.body?.entry?.[0]?.messaging?.[0]?.message?.text ||
-      '';
-
-    if (!incomingText) return;
-
-    const completion = await groq.chat.completions.create({
-      model: MODEL_NAME,
-      messages: [
-        {
-          role: 'system',
-          content: `Sei l'assistente automatico per ${platform.toUpperCase()}. Tono: ${rule.tone || 'professionale'}.\nRegole:\n${rule.system_rules}`
-        },
-        { role: 'user', content: incomingText }
-      ],
-      temperature: 0.3
-    });
-
-    const suggestedReply = completion.choices?.[0]?.message?.content?.trim();
-    console.log(`[SMM Auto-Reply ${platform} user=${userId}]`, suggestedReply);
-  } catch (err) {
-    console.error(`Errore webhook ${platform}:`, err.message);
-  }
-});
-
 app.get('/api/me', requireAuth, async (req, res) => {
   const { data: profile } = await supabase.from('profiles').select('*').eq('id', req.user.id).single();
   const { data: sites } = await supabase.from('user_sites').select('slug, updated_at').eq('user_id', req.user.id);
-  const { data: whatsappBot } = await supabase
-    .from('whatsapp_bots')
-    .select('phone_number_id, verify_token, system_rules, active, updated_at')
-    .eq('user_id', req.user.id)
-    .single();
-
+  const { data: whatsappBot } = await supabase.from('whatsapp_bots').select('*').eq('user_id', req.user.id).single();
   res.json({ profile, sites: sites || [], whatsappBot: whatsappBot || null });
 });
 
-app.listen(process.env.PORT || 3000, () => console.log('JARVIS SaaS attivo'));
+app.listen(process.env.PORT || 3000, () => console.log('JARVIS Social Suite 3D attivo'));
