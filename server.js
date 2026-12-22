@@ -30,6 +30,7 @@ const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 const MODEL_NAME = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 const STT_MODEL = process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo';
 const BASE_URL = (process.env.BASE_URL || '').replace(/\/+$/, '');
+const GRAPH_API_VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
 const ALLOWED_PLATFORMS = ['whatsapp', 'email', 'instagram', 'facebook', 'tiktok', 'linkedin'];
 
 // Mappa in memoria delle sessioni WhatsApp QR attive per singolo utente
@@ -60,6 +61,51 @@ app.get('/api/config', (req, res) => {
     supabaseAnonKey: process.env.SUPABASE_ANON_KEY
   });
 });
+
+// ======================================================
+// HELPER CONDIVISI (REGOLE AI, CREDENZIALI, LOG)
+// ======================================================
+async function getChannelAndRule(userId, platform) {
+  const [{ data: channel }, { data: rule }] = await Promise.all([
+    supabase
+      .from('social_channels')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('platform', platform)
+      .maybeSingle(),
+    supabase
+      .from('automation_rules')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('platform', platform)
+      .maybeSingle()
+  ]);
+  return { channel, rule };
+}
+
+async function generateAIReply({ platform, systemRules, tone, incomingText, extraContext = '' }) {
+  const toneInstruction = tone ? `Tono richiesto: ${tone}.` : '';
+  const completion = await groq.chat.completions.create({
+    model: MODEL_NAME,
+    messages: [
+      {
+        role: 'system',
+        content: `Sei l'assistente automatico di Artsoftware2022 per il canale ${platform}. ${toneInstruction}\nSegui rigorosamente queste regole:\n${systemRules}\nRispondi in modo chiaro, utile e naturale nella lingua del cliente.${extraContext ? `\nContesto: ${extraContext}` : ''}`
+      },
+      { role: 'user', content: incomingText }
+    ],
+    temperature: 0.3
+  });
+  return completion.choices?.[0]?.message?.content?.trim() || '';
+}
+
+async function logMessageSafe(payload) {
+  try {
+    await supabase.from('message_logs').insert(payload);
+  } catch {
+    // Ignora se la tabella non esiste ancora
+  }
+}
 
 // ======================================================
 // TRASCRIZIONE VOCALI (GROQ WHISPER)
@@ -150,7 +196,6 @@ async function startWhatsAppQRSession(userId) {
     }
   });
 
-  // Risposta automatica AI ai messaggi di testo E ai vocali in arrivo
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
     const msg = messages[0];
@@ -195,26 +240,19 @@ async function startWhatsAppQRSession(userId) {
 
     const isActive = rule ? rule.active : bot?.active;
     const systemRules = rule?.system_rules || bot?.system_rules;
-    const toneInstruction = rule?.tone ? `Tono richiesto: ${rule.tone}.` : '';
-
     if (!isActive || !systemRules) return;
 
     try {
-      const completion = await groq.chat.completions.create({
-        model: MODEL_NAME,
-        messages: [
-          {
-            role: 'system',
-            content: `Sei l'assistente WhatsApp automatico di questo account. ${toneInstruction}\nSegui rigorosamente queste regole:\n${systemRules}\nRispondi in modo chiaro, utile e naturale nella lingua del cliente. Se l'utente ha inviato un vocale, rispondi direttamente al contenuto trascritto senza fare riferimenti tecnici alla trascrizione.`
-          },
-          { role: 'user', content: incomingText }
-        ],
-        temperature: 0.3
+      const reply = await generateAIReply({
+        platform: 'whatsapp',
+        systemRules,
+        tone: rule?.tone,
+        incomingText,
+        extraContext: 'Se l utente ha inviato un vocale, rispondi direttamente al contenuto trascritto.'
       });
-
-      const reply = completion.choices?.[0]?.message?.content?.trim();
       if (reply) {
         await sock.sendMessage(jid, { text: reply });
+        await logMessageSafe({ user_id: userId, platform: 'whatsapp', sender: jid, incoming: incomingText, reply });
       }
     } catch (err) {
       console.error('Errore auto-reply WA QR:', err.message);
@@ -270,6 +308,173 @@ app.get('/api/qr/link', requireAuth, async (req, res) => {
     const dataUrl = await QRCode.toDataURL(url, { margin: 2, width: 260 });
     res.json({ qr: dataUrl });
   } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ======================================================
+// FACEBOOK MESSENGER WEBHOOK (VERIFY + AUTO-REPLY AI)
+// ======================================================
+app.get('/api/facebook/webhook/:userId', async (req, res) => {
+  const mode = req.query['hub.mode'];
+  const token = req.query['hub.verify_token'];
+  const challenge = req.query['hub.challenge'];
+
+  const { channel } = await getChannelAndRule(req.params.userId, 'facebook');
+  const expectedToken =
+    channel?.verify_token ||
+    channel?.credentials?.verify_token ||
+    process.env.FB_VERIFY_TOKEN ||
+    'jarvis_verify_token';
+
+  if (mode === 'subscribe' && token === expectedToken) {
+    return res.status(200).send(challenge);
+  }
+  return res.sendStatus(403);
+});
+
+app.post('/api/facebook/webhook/:userId', async (req, res) => {
+  res.sendStatus(200);
+  try {
+    const { userId } = req.params;
+    const body = req.body;
+    if (body?.object !== 'page') return;
+
+    const { channel, rule } = await getChannelAndRule(userId, 'facebook');
+    const creds = channel?.credentials || {};
+    const pageToken =
+      creds.page_access_token ||
+      creds.access_token ||
+      creds.token ||
+      process.env.FB_PAGE_ACCESS_TOKEN;
+
+    const isActive = (rule?.active !== false) && (channel?.active !== false);
+    const systemRules = rule?.system_rules;
+    if (!isActive || !systemRules || !pageToken) return;
+
+    for (const entry of body.entry || []) {
+      const pageId = String(entry.id || channel?.account_id || '');
+      for (const ev of entry.messaging || []) {
+        const senderId = ev.sender?.id;
+        const text = ev.message?.text;
+        if (!senderId || !text || ev.message?.is_echo || String(senderId) === pageId) continue;
+
+        const replyText = await generateAIReply({
+          platform: 'facebook',
+          systemRules,
+          tone: rule?.tone,
+          incomingText: text
+        });
+        if (!replyText) continue;
+
+        await fetch(
+          `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${encodeURIComponent(pageToken)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              recipient: { id: senderId },
+              message: { text: replyText },
+              messaging_type: 'RESPONSE'
+            })
+          }
+        );
+
+        await logMessageSafe({ user_id: userId, platform: 'facebook', sender: senderId, incoming: text, reply: replyText });
+      }
+    }
+  } catch (err) {
+    console.error('Errore webhook Facebook:', err.message);
+  }
+});
+
+// ======================================================
+// EMAIL AUTO-REPLY WEBHOOK (BREVO / RESEND / GENERICO)
+// ======================================================
+async function sendEmailReply({ to, subject, text, messageId, creds }) {
+  const fromEmail = creds?.from_email || creds?.account_id || process.env.EMAIL_FROM;
+  const fromName = creds?.from_name || 'Artsoftware2022';
+
+  if (process.env.BREVO_API_KEY && fromEmail) {
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': process.env.BREVO_API_KEY,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        sender: { email: fromEmail, name: fromName },
+        to: [{ email: to }],
+        subject: subject.startsWith('Re:') ? subject : `Re: ${subject || 'Richiesta'}`,
+        textContent: text,
+        headers: messageId ? { 'In-Reply-To': messageId, References: messageId } : undefined
+      })
+    });
+    if (!r.ok) throw new Error(`Brevo error ${r.status}`);
+    return 'brevo';
+  }
+
+  if (process.env.RESEND_API_KEY && fromEmail) {
+    const r = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: `${fromName} <${fromEmail}>`,
+        to: [to],
+        subject: subject.startsWith('Re:') ? subject : `Re: ${subject || 'Richiesta'}`,
+        text
+      })
+    });
+    if (!r.ok) throw new Error(`Resend error ${r.status}`);
+    return 'resend';
+  }
+
+  return 'skipped_no_provider';
+}
+
+app.post('/api/email/webhook/:userId', async (req, res) => {
+  try {
+    const expectedSecret = process.env.EMAIL_WEBHOOK_SECRET;
+    if (expectedSecret && req.headers['x-webhook-secret'] !== expectedSecret) {
+      return res.status(401).json({ error: 'Webhook secret non valido' });
+    }
+
+    const { userId } = req.params;
+    const { from, subject = '', text = '', messageId = '' } = req.body || {};
+    if (!from || !text) {
+      return res.status(400).json({ error: 'Campi from e text obbligatori' });
+    }
+
+    const { channel, rule } = await getChannelAndRule(userId, 'email');
+    const isActive = (rule?.active !== false) && (channel?.active !== false);
+    const systemRules = rule?.system_rules;
+    if (!isActive || !systemRules) {
+      return res.status(200).json({ ok: true, skipped: 'inactive_or_no_rules' });
+    }
+
+    const replyText = await generateAIReply({
+      platform: 'email',
+      systemRules,
+      tone: rule?.tone,
+      incomingText: text,
+      extraContext: `Oggetto email: ${subject}`
+    });
+
+    const provider = await sendEmailReply({
+      to: from,
+      subject,
+      text: replyText,
+      messageId,
+      creds: channel?.credentials || {}
+    });
+
+    await logMessageSafe({ user_id: userId, platform: 'email', sender: from, incoming: text, reply: replyText });
+    res.json({ ok: true, provider, reply_sent: provider !== 'skipped_no_provider' });
+  } catch (err) {
+    console.error('Errore webhook Email:', err.message);
     res.status(500).json({ error: err.message });
   }
 });
@@ -352,13 +557,13 @@ app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
     const accessToken = bot?.access_token || process.env.WHATSAPP_ACCESS_TOKEN;
 
     if (!incomingText && msg.type === 'audio' && msg.audio?.id && accessToken) {
-      const mediaInfo = await fetch(`https://graph.facebook.com/v21.0/${msg.audio.id}`, {
-        headers: { 'Authorization': `Bearer ${accessToken}` }
+      const mediaInfo = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${msg.audio.id}`, {
+        headers: { Authorization: `Bearer ${accessToken}` }
       }).then(r => r.json());
 
       if (mediaInfo?.url) {
         const audioRes = await fetch(mediaInfo.url, {
-          headers: { 'Authorization': `Bearer ${accessToken}` }
+          headers: { Authorization: `Bearer ${accessToken}` }
         });
         const buf = Buffer.from(await audioRes.arrayBuffer());
         incomingText = await transcribeAudioBuffer(buf, msg.audio.mime_type || 'audio/ogg');
@@ -369,29 +574,26 @@ app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
 
     const isActive = rule ? rule.active : bot?.active;
     const systemRules = rule?.system_rules || bot?.system_rules;
-    const toneInstruction = rule?.tone ? `Tono richiesto: ${rule.tone}.` : '';
     if (!isActive || !systemRules) return;
 
-    const completion = await groq.chat.completions.create({
-      model: MODEL_NAME,
-      messages: [
-        { role: 'system', content: `Sei l'assistente WhatsApp automatico. ${toneInstruction}\nRegole:\n${systemRules}` },
-        { role: 'user', content: incomingText }
-      ],
-      temperature: 0.3
+    const replyText = await generateAIReply({
+      platform: 'whatsapp',
+      systemRules,
+      tone: rule?.tone,
+      incomingText
     });
 
-    const replyText = completion.choices?.[0]?.message?.content?.trim();
     if (replyText && phoneNumberId && accessToken) {
-      await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+      await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${phoneNumberId}/messages`, {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messaging_product: 'whatsapp',
           to: senderPhone,
           text: { body: replyText }
         })
       });
+      await logMessageSafe({ user_id: userId, platform: 'whatsapp', sender: senderPhone, incoming: incomingText, reply: replyText });
     }
   } catch (err) {
     console.error('Errore webhook WhatsApp:', err.message);
@@ -518,7 +720,7 @@ async function generateUserVideo(args) {
   const endpoint = 'https://queue.fal.run/fal-ai/minimax/video-01';
   const submitRes = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Authorization': `Key ${process.env.FAL_KEY}`, 'Content-Type': 'application/json' },
+    headers: { Authorization: `Key ${process.env.FAL_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt: args.prompt, prompt_optimizer: true })
   });
   if (!submitRes.ok) return { status: 'ERROR', message: await submitRes.text() };
@@ -527,12 +729,12 @@ async function generateUserVideo(args) {
   for (let i = 0; i < 30; i++) {
     await new Promise(r => setTimeout(r, 3000));
     const statusData = await fetch(`${endpoint}/requests/${request_id}/status`, {
-      headers: { 'Authorization': `Key ${process.env.FAL_KEY}` }
+      headers: { Authorization: `Key ${process.env.FAL_KEY}` }
     }).then(r => r.json());
 
     if (statusData.status === 'COMPLETED') {
       const resultData = await fetch(`${endpoint}/requests/${request_id}`, {
-        headers: { 'Authorization': `Key ${process.env.FAL_KEY}` }
+        headers: { Authorization: `Key ${process.env.FAL_KEY}` }
       }).then(r => r.json());
       if (resultData?.video?.url) {
         return { status: 'VIDEO_READY', video_url: resultData.video.url };
