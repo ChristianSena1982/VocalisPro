@@ -36,6 +36,19 @@ const ALLOWED_PLATFORMS = ['whatsapp', 'email', 'instagram', 'facebook', 'tiktok
 // Mappa in memoria delle sessioni WhatsApp QR attive per singolo utente
 const waSessions = new Map();
 
+// Deduplica eventi Meta (comment_id / mid) con TTL di 10 minuti
+const seenFbEvents = new Map();
+function isDuplicateEvent(key) {
+  if (!key) return false;
+  const now = Date.now();
+  for (const [k, ts] of seenFbEvents.entries()) {
+    if (now - ts > 10 * 60 * 1000) seenFbEvents.delete(k);
+  }
+  if (seenFbEvents.has(key)) return true;
+  seenFbEvents.set(key, now);
+  return false;
+}
+
 function getOAuthClient() {
   return new google.auth.OAuth2(
     process.env.GOOGLE_CLIENT_ID,
@@ -313,7 +326,7 @@ app.get('/api/qr/link', requireAuth, async (req, res) => {
 });
 
 // ======================================================
-// FACEBOOK MESSENGER WEBHOOK (VERIFY + AUTO-REPLY AI)
+// FACEBOOK MESSENGER + COMMENTI POST (VERIFY + AUTO-REPLY AI)
 // ======================================================
 app.get('/api/facebook/webhook/:userId', async (req, res) => {
   const mode = req.query['hub.mode'];
@@ -338,6 +351,8 @@ app.post('/api/facebook/webhook/:userId', async (req, res) => {
   try {
     const { userId } = req.params;
     const body = req.body;
+    console.log('[FB IN]', userId, JSON.stringify(body));
+
     if (body?.object !== 'page') return;
 
     const { channel, rule } = await getChannelAndRule(userId, 'facebook');
@@ -350,24 +365,38 @@ app.post('/api/facebook/webhook/:userId', async (req, res) => {
 
     const isActive = (rule?.active !== false) && (channel?.active !== false);
     const systemRules = rule?.system_rules;
+
+    console.log('[FB CHECK]', {
+      userId,
+      hasRule: Boolean(systemRules),
+      ruleActive: rule?.active,
+      chanActive: channel?.active,
+      hasToken: Boolean(pageToken)
+    });
+
     if (!isActive || !systemRules || !pageToken) return;
 
     for (const entry of body.entry || []) {
       const pageId = String(entry.id || channel?.account_id || '');
+
+      // 1) Messaggi privati (Messenger DM)
       for (const ev of entry.messaging || []) {
         const senderId = ev.sender?.id;
         const text = ev.message?.text;
+        const mid = ev.message?.mid;
         if (!senderId || !text || ev.message?.is_echo || String(senderId) === pageId) continue;
+        if (isDuplicateEvent(`dm:${mid || `${senderId}:${text}`}`)) continue;
 
         const replyText = await generateAIReply({
           platform: 'facebook',
           systemRules,
           tone: rule?.tone,
-          incomingText: text
+          incomingText: text,
+          extraContext: 'Messaggio privato su Messenger.'
         });
         if (!replyText) continue;
 
-        await fetch(
+        const fbRes = await fetch(
           `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messages?access_token=${encodeURIComponent(pageToken)}`,
           {
             method: 'POST',
@@ -379,8 +408,60 @@ app.post('/api/facebook/webhook/:userId', async (req, res) => {
             })
           }
         );
+        const fbData = await fbRes.json().catch(() => ({}));
+        if (!fbRes.ok) {
+          console.error('[FB DM SEND ERROR]', fbData);
+          continue;
+        }
 
         await logMessageSafe({ user_id: userId, platform: 'facebook', sender: senderId, incoming: text, reply: replyText });
+      }
+
+      // 2) Commenti pubblici sotto i post (campo feed)
+      for (const change of entry.changes || []) {
+        if (change.field !== 'feed') continue;
+        const val = change.value || {};
+        if (val.item !== 'comment' || val.verb !== 'add') continue;
+
+        const commentId = val.comment_id;
+        const fromId = String(val.from?.id || '');
+        const fromName = val.from?.name || 'Utente';
+        const message = String(val.message || '').trim();
+        const postId = val.post_id || '';
+
+        if (!commentId || !message || !fromId || fromId === pageId) continue;
+        if (isDuplicateEvent(`comment:${commentId}`)) continue;
+
+        const replyText = await generateAIReply({
+          platform: 'facebook',
+          systemRules,
+          tone: rule?.tone,
+          incomingText: message,
+          extraContext: `Risposta pubblica a un commento di ${fromName} sotto il post ${postId}. Sii breve e invitalo in DM se serve un preventivo.`
+        });
+        if (!replyText) continue;
+
+        const cRes = await fetch(
+          `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(commentId)}/comments?access_token=${encodeURIComponent(pageToken)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ message: replyText })
+          }
+        );
+        const cData = await cRes.json().catch(() => ({}));
+        if (!cRes.ok) {
+          console.error('[FB COMMENT REPLY ERROR]', cData);
+          continue;
+        }
+
+        await logMessageSafe({
+          user_id: userId,
+          platform: 'facebook',
+          sender: `comment:${fromId}`,
+          incoming: message,
+          reply: replyText
+        });
       }
     }
   } catch (err) {
