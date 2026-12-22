@@ -138,11 +138,11 @@ async function startWhatsAppQRSession(userId) {
     if (!incomingText) return;
 
     const jid = msg.key.remoteJid;
-    if (!jid || jid.endsWith('@g.us')) return; // ignora i gruppi
+    if (!jid || jid.endsWith('@g.us')) return;
 
     const [{ data: rule }, { data: bot }] = await Promise.all([
-      supabase.from('automation_rules').select('*').eq('user_id', userId).eq('platform', 'whatsapp').single(),
-      supabase.from('whatsapp_bots').select('*').eq('user_id', userId).single()
+      supabase.from('automation_rules').select('*').eq('user_id', userId).eq('platform', 'whatsapp').maybeSingle(),
+      supabase.from('whatsapp_bots').select('*').eq('user_id', userId).maybeSingle()
     ]);
 
     const isActive = rule ? rule.active : bot?.active;
@@ -215,7 +215,6 @@ app.post('/api/whatsapp/qr/logout', requireAuth, async (req, res) => {
   res.json({ status: 'logged_out' });
 });
 
-// QR Code reale per aprire link di autorizzazione / onboarding sul telefono
 app.get('/api/qr/link', requireAuth, async (req, res) => {
   const url = String(req.query.url || '').trim();
   if (!url) return res.status(400).json({ error: 'URL mancante' });
@@ -257,7 +256,7 @@ app.get('/s/:slug', async (req, res) => {
     .from('user_sites')
     .select('html_code')
     .eq('slug', req.params.slug)
-    .single();
+    .maybeSingle();
 
   if (!data) return res.status(404).send('<h1>Sito non trovato</h1>');
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -276,7 +275,7 @@ app.get('/api/whatsapp/webhook/:userId', async (req, res) => {
     .from('whatsapp_bots')
     .select('verify_token')
     .eq('user_id', req.params.userId)
-    .single();
+    .maybeSingle();
 
   const expectedToken = bot?.verify_token || process.env.WHATSAPP_VERIFY_TOKEN || 'jarvis_verify_token';
   if (mode === 'subscribe' && token === expectedToken) {
@@ -296,8 +295,8 @@ app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
     const senderPhone = msg.from;
 
     const [{ data: bot }, { data: rule }] = await Promise.all([
-      supabase.from('whatsapp_bots').select('*').eq('user_id', userId).single(),
-      supabase.from('automation_rules').select('*').eq('user_id', userId).eq('platform', 'whatsapp').single()
+      supabase.from('whatsapp_bots').select('*').eq('user_id', userId).maybeSingle(),
+      supabase.from('automation_rules').select('*').eq('user_id', userId).eq('platform', 'whatsapp').maybeSingle()
     ]);
 
     const isActive = rule ? rule.active : bot?.active;
@@ -346,7 +345,7 @@ async function handleUserCalendar(userId, args, req) {
     .select('*')
     .eq('user_id', userId)
     .eq('service', 'google_calendar')
-    .single();
+    .maybeSingle();
 
   if (!integration) {
     const oauth2Client = getOAuthClient();
@@ -412,7 +411,7 @@ async function configureWhatsappBot(userId, args) {
     .from('whatsapp_bots')
     .select('phone_number_id, access_token')
     .eq('user_id', userId)
-    .single();
+    .maybeSingle();
 
   const finalPhoneId = args.phone_number_id || existingBot?.phone_number_id || null;
   const finalAccessToken = args.access_token || existingBot?.access_token || null;
@@ -551,7 +550,7 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
     .from('profiles')
     .select('plan, credits')
     .eq('id', userId)
-    .single();
+    .maybeSingle();
 
   if (profileError || !profile) return res.status(500).json({ reply: 'Errore lettura profilo.' });
 
@@ -666,35 +665,57 @@ app.post('/api/smm/rules', requireAuth, async (req, res) => {
   const { platform, name, tone, system_rules, keywords, active } = req.body;
   if (!ALLOWED_PLATFORMS.includes(platform)) return res.status(400).json({ error: 'Piattaforma non valida' });
 
-  const { data, error } = await supabase.from('automation_rules').upsert({
-    user_id: userId,
-    platform,
-    name: name || `Auto-reply ${platform}`,
-    tone: tone || 'professionale',
-    system_rules: String(system_rules || '').trim(),
-    keywords: Array.isArray(keywords) ? keywords : [],
-    active: active !== false,
-    updated_at: new Date().toISOString()
-  }, { onConflict: 'user_id,platform' }).select().single();
-
-  if (error) return res.status(400).json({ error: error.message });
-  if (platform === 'whatsapp') {
-    await supabase.from('whatsapp_bots').upsert({
-      user_id: userId,
-      system_rules: String(system_rules || '').trim(),
-      active: active !== false,
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'user_id' });
+  const cleanRules = String(system_rules || '').trim();
+  if (!cleanRules) {
+    return res.status(400).json({ error: 'Inserisci le istruzioni per l AI prima di salvare' });
   }
+
+  const isActive = active !== false;
+
+  const { data, error } = await supabase
+    .from('automation_rules')
+    .upsert({
+      user_id: userId,
+      platform,
+      name: name || `Auto-reply ${platform}`,
+      tone: tone || 'professionale',
+      system_rules: cleanRules,
+      keywords: Array.isArray(keywords) ? keywords : [],
+      active: isActive,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'user_id,platform' })
+    .select()
+    .single();
+
+  if (error) return res.status(400).json({ error: error.message, details: error.details || null });
+
+  if (platform === 'whatsapp') {
+    const { error: waErr } = await supabase
+      .from('whatsapp_bots')
+      .upsert({
+        user_id: userId,
+        system_rules: cleanRules,
+        active: isActive,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id' });
+
+    if (waErr) {
+      return res.status(400).json({ error: `Regola salvata, ma errore whatsapp_bots: ${waErr.message}` });
+    }
+  }
+
   res.json({ rule: data });
 });
 
 app.post('/api/smm/ads', requireAuth, async (req, res) => {
   const userId = req.user.id;
   const { name, platform, objective, daily_budget, target_audience, copy_text } = req.body;
+  const cleanName = String(name || '').trim();
+  if (!cleanName) return res.status(400).json({ error: 'Nome campagna obbligatorio' });
+
   const { data, error } = await supabase.from('ad_campaigns').insert({
     user_id: userId,
-    name: String(name || '').trim(),
+    name: cleanName,
     platform: platform || 'meta',
     objective: objective || 'Messaggi WhatsApp / DM',
     daily_budget: Number(daily_budget) || 10,
@@ -708,9 +729,9 @@ app.post('/api/smm/ads', requireAuth, async (req, res) => {
 });
 
 app.get('/api/me', requireAuth, async (req, res) => {
-  const { data: profile } = await supabase.from('profiles').select('*').eq('id', req.user.id).single();
+  const { data: profile } = await supabase.from('profiles').select('*').eq('id', req.user.id).maybeSingle();
   const { data: sites } = await supabase.from('user_sites').select('slug, updated_at').eq('user_id', req.user.id);
-  const { data: whatsappBot } = await supabase.from('whatsapp_bots').select('*').eq('user_id', req.user.id).single();
+  const { data: whatsappBot } = await supabase.from('whatsapp_bots').select('*').eq('user_id', req.user.id).maybeSingle();
   res.json({ profile, sites: sites || [], whatsappBot: whatsappBot || null });
 });
 
