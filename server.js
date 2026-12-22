@@ -1,11 +1,12 @@
 import express from 'express';
 import { createClient } from '@supabase/supabase-js';
-import Groq from 'groq-sdk';
+import Groq, { toFile } from 'groq-sdk';
 import { google } from 'googleapis';
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
-  fetchLatestBaileysVersion
+  fetchLatestBaileysVersion,
+  downloadMediaMessage
 } from '@whiskeysockets/baileys';
 import QRCode from 'qrcode';
 import fs from 'fs';
@@ -27,6 +28,7 @@ app.use(express.static('public'));
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 const MODEL_NAME = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+const STT_MODEL = process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo';
 const BASE_URL = (process.env.BASE_URL || '').replace(/\/+$/, '');
 const ALLOWED_PLATFORMS = ['whatsapp', 'email', 'instagram', 'facebook', 'tiktok', 'linkedin'];
 
@@ -58,6 +60,29 @@ app.get('/api/config', (req, res) => {
     supabaseAnonKey: process.env.SUPABASE_ANON_KEY
   });
 });
+
+// ======================================================
+// TRASCRIZIONE VOCALI (GROQ WHISPER)
+// ======================================================
+async function transcribeAudioBuffer(buffer, mimetype = 'audio/ogg; codecs=opus') {
+  const ext = mimetype.includes('mpeg') || mimetype.includes('mp3')
+    ? 'mp3'
+    : mimetype.includes('mp4') || mimetype.includes('m4a')
+      ? 'm4a'
+      : 'ogg';
+
+  const file = await toFile(buffer, `voice.${ext}`, { type: mimetype });
+  const transcription = await groq.audio.transcriptions.create({
+    file,
+    model: STT_MODEL,
+    language: 'it',
+    response_format: 'text'
+  });
+
+  return typeof transcription === 'string'
+    ? transcription.trim()
+    : String(transcription?.text || '').trim();
+}
 
 // ======================================================
 // MOTORE WHATSAPP QR CODE REALE (BAILEYS)
@@ -125,20 +150,43 @@ async function startWhatsAppQRSession(userId) {
     }
   });
 
-  // Risposta automatica AI ai messaggi in arrivo sul numero collegato via QR
+  // Risposta automatica AI ai messaggi di testo E ai vocali in arrivo
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
     const msg = messages[0];
     if (!msg?.message || msg.key.fromMe) return;
 
-    const incomingText =
+    const jid = msg.key.remoteJid;
+    if (!jid || jid.endsWith('@g.us')) return;
+
+    let incomingText =
       msg.message.conversation ||
       msg.message.extendedTextMessage?.text ||
       '';
-    if (!incomingText) return;
 
-    const jid = msg.key.remoteJid;
-    if (!jid || jid.endsWith('@g.us')) return;
+    const audioMsg = msg.message.audioMessage;
+    if (!incomingText && audioMsg) {
+      try {
+        await sock.sendPresenceUpdate('composing', jid);
+        const buffer = await downloadMediaMessage(
+          msg,
+          'buffer',
+          {},
+          { logger: console, reuploadRequest: sock.updateMediaMessage }
+        );
+        incomingText = await transcribeAudioBuffer(buffer, audioMsg.mimetype || 'audio/ogg; codecs=opus');
+        if (!incomingText) {
+          await sock.sendMessage(jid, { text: 'Ho ricevuto il tuo vocale ma non sono riuscito a capirlo. Puoi riscriverlo o riprovare?' });
+          return;
+        }
+      } catch (err) {
+        console.error('Errore trascrizione vocale WA:', err.message);
+        await sock.sendMessage(jid, { text: 'Non sono riuscito ad ascoltare il vocale al momento. Scrivimi pure un messaggio di testo.' });
+        return;
+      }
+    }
+
+    if (!incomingText) return;
 
     const [{ data: rule }, { data: bot }] = await Promise.all([
       supabase.from('automation_rules').select('*').eq('user_id', userId).eq('platform', 'whatsapp').maybeSingle(),
@@ -157,7 +205,7 @@ async function startWhatsAppQRSession(userId) {
         messages: [
           {
             role: 'system',
-            content: `Sei l'assistente WhatsApp automatico di questo account. ${toneInstruction}\nSegui rigorosamente queste regole:\n${systemRules}\nRispondi in modo chiaro, utile e naturale nella lingua del cliente.`
+            content: `Sei l'assistente WhatsApp automatico di questo account. ${toneInstruction}\nSegui rigorosamente queste regole:\n${systemRules}\nRispondi in modo chiaro, utile e naturale nella lingua del cliente. Se l'utente ha inviato un vocale, rispondi direttamente al contenuto trascritto senza fare riferimenti tecnici alla trascrizione.`
           },
           { role: 'user', content: incomingText }
         ],
@@ -288,16 +336,36 @@ app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
   res.sendStatus(200);
   try {
     const { userId } = req.params;
-    const msg = req.body?.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
-    if (!msg || msg.type !== 'text') return;
+    const value = req.body?.entry?.[0]?.changes?.[0]?.value;
+    const msg = value?.messages?.[0];
+    if (!msg) return;
 
-    const incomingText = msg.text.body;
     const senderPhone = msg.from;
+    let incomingText = msg.type === 'text' ? msg.text?.body : '';
 
     const [{ data: bot }, { data: rule }] = await Promise.all([
       supabase.from('whatsapp_bots').select('*').eq('user_id', userId).maybeSingle(),
       supabase.from('automation_rules').select('*').eq('user_id', userId).eq('platform', 'whatsapp').maybeSingle()
     ]);
+
+    const phoneNumberId = bot?.phone_number_id || process.env.WHATSAPP_PHONE_NUMBER_ID;
+    const accessToken = bot?.access_token || process.env.WHATSAPP_ACCESS_TOKEN;
+
+    if (!incomingText && msg.type === 'audio' && msg.audio?.id && accessToken) {
+      const mediaInfo = await fetch(`https://graph.facebook.com/v21.0/${msg.audio.id}`, {
+        headers: { 'Authorization': `Bearer ${accessToken}` }
+      }).then(r => r.json());
+
+      if (mediaInfo?.url) {
+        const audioRes = await fetch(mediaInfo.url, {
+          headers: { 'Authorization': `Bearer ${accessToken}` }
+        });
+        const buf = Buffer.from(await audioRes.arrayBuffer());
+        incomingText = await transcribeAudioBuffer(buf, msg.audio.mime_type || 'audio/ogg');
+      }
+    }
+
+    if (!incomingText) return;
 
     const isActive = rule ? rule.active : bot?.active;
     const systemRules = rule?.system_rules || bot?.system_rules;
@@ -314,9 +382,6 @@ app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
     });
 
     const replyText = completion.choices?.[0]?.message?.content?.trim();
-    const phoneNumberId = bot?.phone_number_id || process.env.WHATSAPP_PHONE_NUMBER_ID;
-    const accessToken = bot?.access_token || process.env.WHATSAPP_ACCESS_TOKEN;
-
     if (replyText && phoneNumberId && accessToken) {
       await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
         method: 'POST',
