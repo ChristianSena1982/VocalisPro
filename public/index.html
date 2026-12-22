@@ -318,8 +318,8 @@
       <p id="qr-modal-status" style="color:var(--accent); font-size:13.5px; min-height:20px;"></p>
       <div style="display:flex; gap:10px; justify-content:center; margin-top:12px; flex-wrap:wrap;">
         <button class="secondary small" onclick="closeQrModal()">Chiudi</button>
-        <button class="small" id="qr-confirm-btn" class="hidden" onclick="confirmLinkChannel()">Segna come collegato</button>
-        <button class="secondary small" id="qr-logout-btn" class="hidden" onclick="logoutWhatsAppQR()">Scollega</button>
+        <button class="small hidden" id="qr-confirm-btn" onclick="confirmLinkChannel()">Segna come collegato</button>
+        <button class="secondary small hidden" id="qr-logout-btn" onclick="logoutWhatsAppQR()">Scollega</button>
       </div>
     </div>
   </div>
@@ -387,9 +387,20 @@
       animate();
     })();
 
+    const EMAIL_PRESETS = {
+      gmail: 'imap.gmail.com:993 / smtp.gmail.com:465',
+      outlook: 'outlook.office365.com:993 / smtp.office365.com:587',
+      aruba: 'imaps.aruba.it:993 / smtps.aruba.it:465',
+      yahoo: 'imap.mail.yahoo.com:993 / smtp.mail.yahoo.com:465',
+      icloud: 'imap.mail.me.com:993 / smtp.mail.me.com:587',
+      libero: 'imapmail.libero.it:993 / smtp.libero.it:465',
+      virgilio: 'in.virgilio.it:993 / out.virgilio.it:465',
+      custom: ''
+    };
+
     const PLATFORMS = [
       { id: 'whatsapp', name: 'WhatsApp Business', fieldLabel: 'Phone Number ID (opzionale)', desc: 'Collega con QR Code reale oppure inserisci credenziali Meta Cloud API.', qrMode: 'wa', connectUrl: 'https://business.whatsapp.com/' },
-      { id: 'email', name: 'Email (SMTP / IMAP)', fieldLabel: 'Indirizzo Email', desc: 'Auto-risposta a richieste informazioni e lead.', qrMode: 'link', connectUrl: 'https://mail.google.com/' },
+      { id: 'email', name: 'Email (Auto-risposta AI)', fieldLabel: 'Indirizzo Email', desc: 'Ogni utente sceglie il proprio provider e attiva le risposte automatiche.', qrMode: 'none' },
       { id: 'instagram', name: 'Instagram DM', fieldLabel: 'Instagram Account ID', desc: 'Risposte automatiche ai DM e commenti.', qrMode: 'link', connectUrl: 'https://www.instagram.com/' },
       { id: 'facebook', name: 'Facebook Messenger', fieldLabel: 'Page ID', desc: 'Automazione inbox pagina Facebook.', qrMode: 'link', connectUrl: 'https://business.facebook.com/' },
       { id: 'tiktok', name: 'TikTok Business', fieldLabel: 'TikTok Account ID', desc: 'Gestione messaggi e lead da video.', qrMode: 'link', connectUrl: 'https://www.tiktok.com/business/' },
@@ -479,6 +490,54 @@
       document.getElementById('channels-grid').innerHTML = PLATFORMS.map(p => {
         const existing = state.channels.find(c => c.platform === p.id);
         const webhook = `${window.location.origin}/api/${p.id}/webhook/${currentUserId}`;
+
+        // Card dedicata per EMAIL (scelta libera del provider, zero link esterni)
+        if (p.id === 'email') {
+          const savedProvider = existing?.credentials?.provider || '';
+          const savedHost = existing?.credentials?.host || '';
+          const isCustom = savedProvider === 'custom';
+          return `
+            <div class="card">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <strong>${p.name}</strong>
+                <span class="pill ${existing?.active ? 'ok' : ''}">${existing?.active ? 'Collegato' : 'Da collegare'}</span>
+              </div>
+              <p class="muted">${p.desc}</p>
+
+              <label>Scegli il tuo provider email</label>
+              <select id="email-preset" onchange="applyEmailPreset()">
+                <option value="" ${!savedProvider ? 'selected' : ''}>-- Seleziona provider --</option>
+                <option value="gmail" ${savedProvider === 'gmail' ? 'selected' : ''}>Gmail / Google Workspace</option>
+                <option value="outlook" ${savedProvider === 'outlook' ? 'selected' : ''}>Outlook / Hotmail / Live</option>
+                <option value="aruba" ${savedProvider === 'aruba' ? 'selected' : ''}>Aruba Mail</option>
+                <option value="yahoo" ${savedProvider === 'yahoo' ? 'selected' : ''}>Yahoo Mail</option>
+                <option value="icloud" ${savedProvider === 'icloud' ? 'selected' : ''}>iCloud Mail</option>
+                <option value="libero" ${savedProvider === 'libero' ? 'selected' : ''}>Libero Mail</option>
+                <option value="virgilio" ${savedProvider === 'virgilio' ? 'selected' : ''}>Virgilio Mail</option>
+                <option value="custom" ${isCustom ? 'selected' : ''}>Altro (IMAP/SMTP personalizzato)</option>
+              </select>
+
+              <label>Indirizzo Email</label>
+              <input id="cred-email" value="${existing?.credentials?.primary_id || ''}" placeholder="es. nome@tuodominio.it" />
+
+              <label>Password per app / Chiave API</label>
+              <input id="tok-email" type="password" value="${existing?.credentials?.access_token || ''}" placeholder="Inserisci password per app o token" />
+
+              <div id="email-custom-hosts" class="${isCustom ? '' : 'hidden'}">
+                <label>Server IMAP / SMTP</label>
+                <input id="email-host" value="${savedHost}" placeholder="imap.tuodominio.it / smtp.tuodominio.it" />
+              </div>
+
+              <div class="btn-row">
+                <button class="small" type="button" onclick="saveEmailConfig()">Salva e attiva</button>
+                <button class="secondary small" type="button" onclick="copyWebhook('${webhook}')">📋 Copia Webhook</button>
+              </div>
+              <div class="webhook-box">Webhook: ${webhook}</div>
+              <div id="email-status" class="muted" style="margin-top:6px;"></div>
+            </div>`;
+        }
+
+        // Card standard per WhatsApp e Social
         const qrBtnText = p.qrMode === 'wa' ? '📷 Collega via QR Code Reale' : '📷 QR Link Rapido';
         return `
           <div class="card">
@@ -500,6 +559,48 @@
             <button class="small" style="margin-top:12px;" onclick="saveChannel('${p.id}')">Salva configurazione</button>
           </div>`;
       }).join('');
+    }
+
+    function applyEmailPreset() {
+      const preset = document.getElementById('email-preset').value;
+      const customBox = document.getElementById('email-custom-hosts');
+      const hostInput = document.getElementById('email-host');
+      if (preset === 'custom') {
+        customBox.classList.remove('hidden');
+      } else {
+        customBox.classList.add('hidden');
+        if (hostInput) hostInput.value = EMAIL_PRESETS[preset] || '';
+      }
+    }
+
+    async function saveEmailConfig() {
+      const preset = document.getElementById('email-preset').value || 'custom';
+      const email = document.getElementById('cred-email').value.trim();
+      const token = document.getElementById('tok-email').value.trim();
+      const host = (document.getElementById('email-host')?.value.trim()) || EMAIL_PRESETS[preset] || '';
+      const status = document.getElementById('email-status');
+
+      if (!email) {
+        status.textContent = 'Inserisci prima il tuo indirizzo email.';
+        return;
+      }
+
+      const res = await fetch('/api/smm/channels', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionToken}`
+        },
+        body: JSON.stringify({
+          platform: 'email',
+          account_label: email,
+          credentials: { primary_id: email, access_token: token, provider: preset, host },
+          active: true
+        })
+      });
+
+      status.textContent = res.ok ? 'Email collegata e salvata!' : 'Errore nel salvataggio.';
+      if (res.ok) await refreshAll();
     }
 
     function copyWebhook(url) {
@@ -525,7 +626,7 @@
     async function openChannelQR(platformId) {
       if (platformId === 'whatsapp') return openWhatsAppQR();
       const p = PLATFORMS.find(x => x.id === platformId);
-      if (!p) return;
+      if (!p || !p.connectUrl) return;
       pendingQrPlatform = platformId;
 
       const modal = document.getElementById('qr-modal');
