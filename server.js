@@ -76,114 +76,6 @@ app.get('/api/config', (req, res) => {
 });
 
 // ======================================================
-// MOTORE DI NAVIGAZIONE SITI REALI (ZERO LINK INVENTATI)
-// ======================================================
-function extractHtmlTextAndLinks(html, baseUrl) {
-  const links = [];
-  const seen = new Set();
-
-  const hrefRegex = /href\s*=\s*["']([^"'#]+)["']/gi;
-  let match;
-  while ((match = hrefRegex.exec(html)) !== null) {
-    const raw = match[1].trim();
-    if (/^(mailto:|tel:|javascript:)/i.test(raw)) continue;
-    try {
-      const fullUrl = new URL(raw, baseUrl).href;
-      if (!seen.has(fullUrl) && links.length < 40) {
-        seen.add(fullUrl);
-        links.push(fullUrl);
-      }
-    } catch {
-      // ignora URL malformati
-    }
-  }
-
-  const cleanText = html
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  return { text: cleanText.slice(0, 6000), links };
-}
-
-async function browseWebsite(targetUrl) {
-  let cleanUrl = String(targetUrl || '').trim();
-  if (!cleanUrl) return { status: 'ERROR', message: 'URL mancante' };
-  if (!/^https?:\/\//i.test(cleanUrl)) cleanUrl = `https://${cleanUrl}`;
-
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
-
-    const response = await fetch(cleanUrl, {
-      method: 'GET',
-      redirect: 'follow',
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'it-IT,it;q=0.9,en;q=0.8'
-      }
-    });
-
-    clearTimeout(timer);
-
-    if (!response.ok) {
-      return {
-        status: 'HTTP_ERROR',
-        url: response.url || cleanUrl,
-        http_status: response.status,
-        message: `Impossibile leggere la pagina (HTTP ${response.status})`
-      };
-    }
-
-    const contentType = response.headers.get('content-type') || '';
-    const bodyText = await response.text();
-
-    if (contentType.includes('application/json')) {
-      return {
-        status: 'OK',
-        url: response.url || cleanUrl,
-        content_type: 'json',
-        text: bodyText.slice(0, 6000),
-        links: []
-      };
-    }
-
-    const { text, links } = extractHtmlTextAndLinks(bodyText, response.url || cleanUrl);
-    return { status: 'OK', url: response.url || cleanUrl, text, links };
-  } catch (err) {
-    return {
-      status: 'ERROR',
-      url: cleanUrl,
-      message: err.name === 'AbortError' ? 'Timeout nella lettura del sito' : err.message
-    };
-  }
-}
-
-const browseToolDefinition = {
-  type: 'function',
-  function: {
-    name: 'browse_website',
-    description: 'Apre e legge in tempo reale una pagina web estraendo testo, servizi, prezzi e link reali.',
-    parameters: {
-      type: 'object',
-      properties: {
-        url: { type: 'string', description: 'URL completo da consultare.' }
-      },
-      required: ['url']
-    }
-  }
-};
-
-// ======================================================
 // HELPER CONDIVISI (REGOLE AI, CREDENZIALI, LOG)
 // ======================================================
 async function getChannelAndRule(userId, platform) {
@@ -204,120 +96,20 @@ async function getChannelAndRule(userId, platform) {
   return { channel, rule };
 }
 
-function sanitizeRulesWithoutToolNames(raw) {
-  return String(raw || '')
-    .replace(/browse_website/gi, 'consultazione del sito')
-    .replace(/browser\.(search|open)/gi, 'consultazione del sito')
-    .replace(/apri(li)? con\s+`?browse_website`?/gi, 'fai riferimento alle pagine del sito');
-}
-
 async function generateAIReply({ platform, systemRules, tone, incomingText, extraContext = '' }) {
   const toneInstruction = tone ? `Tono richiesto: ${tone}.` : '';
-  const cleanRules = sanitizeRulesWithoutToolNames(systemRules);
-
-  // 1) Pre-lettura diretta dei URL presenti nelle regole (zero tool call allucinati)
-  const urlMatches = [...new Set(`${systemRules}\n${incomingText}`.match(/https?:\/\/[^\s"'<>)]+/gi) || [])];
-  const preloadedPages = [];
-  for (const rawUrl of urlMatches.slice(0, 3)) {
-    const page = await browseWebsite(rawUrl);
-    if (page.status === 'OK') {
-      console.log(`[AI BROWSE ${platform}]`, page.url);
-      preloadedPages.push({
-        url: page.url,
-        links: (page.links || []).slice(0, 20),
-        excerpt: (page.text || '').slice(0, 2200)
-      });
-    }
-  }
-
-  const contextBlock = preloadedPages.length
-    ? `\nDati reali estratti dal sito (usa SOLO questi URL e queste informazioni):\n${JSON.stringify(preloadedPages)}`
-    : '';
-
-  const baseSystem = [
-    `Sei l'assistente automatico di Artsoftware2022 per il canale ${platform}. ${toneInstruction}`,
-    `Segui rigorosamente queste regole:\n${cleanRules}`,
-    contextBlock,
-    extraContext ? `Contesto: ${extraContext}` : '',
-    `Rispondi in modo chiaro, utile e naturale nella lingua del cliente. Non inventare mai URL e non citare nomi di strumenti o funzioni.`
-  ].filter(Boolean).join('\n');
-
-  // 2) Chiamata principale SENZA tools (evita tool_use_failed e "Tool choice is none")
-  try {
-    const completion = await groq.chat.completions.create({
-      model: MODEL_NAME,
-      messages: [
-        { role: 'system', content: baseSystem },
-        { role: 'user', content: incomingText }
-      ],
-      temperature: 0.3,
-      max_tokens: 1200
-    });
-
-    const text = completion.choices?.[0]?.message?.content?.trim() || '';
-    if (text) {
-      console.log(`[AI REPLY OK ${platform}] (direct, len=${text.length})`);
-      return text;
-    }
-  } catch (err) {
-    console.error(`[AI DIRECT ERROR ${platform}]`, err.message);
-
-    // Se Groq restituisce failed_generation con un URL, prova a leggerlo e rifare un giro
-    const failedUrlMatch = String(err.message || '').match(/https?:\/\/[^\s"'\\}]+/);
-    if (failedUrlMatch) {
-      try {
-        const extraPage = await browseWebsite(failedUrlMatch[0]);
-        const retryCompletion = await groq.chat.completions.create({
-          model: MODEL_NAME,
-          messages: [
-            {
-              role: 'system',
-              content: `${baseSystem}\nContenuto aggiuntivo letto: ${JSON.stringify(extraPage).slice(0, 3000)}`
-            },
-            { role: 'user', content: incomingText }
-          ],
-          temperature: 0.3,
-          max_tokens: 1200
-        });
-        const retryText = retryCompletion.choices?.[0]?.message?.content?.trim() || '';
-        if (retryText) {
-          console.log(`[AI REPLY OK ${platform}] (retry-url, len=${retryText.length})`);
-          return retryText;
-        }
-      } catch (retryErr) {
-        console.error(`[AI RETRY ERROR ${platform}]`, retryErr.message);
-      }
-    }
-  }
-
-  return 'Grazie per averci scritto! Ti abbiamo inviato le informazioni principali: se vuoi un preventivo dettagliato o assistenza diretta, indicaci date e preferenze qui in chat.';
-}
-  // Fallback sullo stesso MODEL_NAME senza tool attivi, passando solo i dati già letti
-  try {
-    const pagesContext = browsedPages.length
-      ? `\nPagine già lette:\n${JSON.stringify(browsedPages)}`
-      : '';
-
-    const fallback = await groq.chat.completions.create({
-      model: MODEL_NAME,
-      messages: [
-        {
-          role: 'system',
-          content: `${baseSystem}${pagesContext}\nRispondi SOLO con testo semplice. Non chiamare alcun tool e non inventare URL.`
-        },
-        { role: 'user', content: incomingText }
-      ],
-      tool_choice: 'none',
-      temperature: 0.3
-    });
-
-    const fallbackText = fallback.choices?.[0]?.message?.content?.trim() || '';
-    console.log(`[AI REPLY OK ${platform}] (fallback, len=${fallbackText.length})`);
-    return fallbackText;
-  } catch (err) {
-    console.error(`[AI FALLBACK ERROR ${platform}]`, err.message);
-    return '';
-  }
+  const completion = await groq.chat.completions.create({
+    model: MODEL_NAME,
+    messages: [
+      {
+        role: 'system',
+        content: `Sei l'assistente automatico di Artsoftware2022 per il canale ${platform}. ${toneInstruction}\nSegui rigorosamente queste regole:\n${systemRules}\nRispondi in modo chiaro, utile e naturale nella lingua del cliente.${extraContext ? `\nContesto: ${extraContext}` : ''}`
+      },
+      { role: 'user', content: incomingText }
+    ],
+    temperature: 0.3
+  });
+  return completion.choices?.[0]?.message?.content?.trim() || '';
 }
 
 async function logMessageSafe(payload) {
@@ -464,7 +256,6 @@ async function startWhatsAppQRSession(userId) {
     if (!isActive || !systemRules) return;
 
     try {
-      await sock.sendPresenceUpdate('composing', jid);
       const reply = await generateAIReply({
         platform: 'whatsapp',
         systemRules,
@@ -588,6 +379,7 @@ app.post('/api/facebook/webhook/:userId', async (req, res) => {
     for (const entry of body.entry || []) {
       const pageId = String(entry.id || channel?.account_id || '');
 
+      // 1) Messaggi privati (Messenger DM)
       for (const ev of entry.messaging || []) {
         const senderId = ev.sender?.id;
         const text = ev.message?.text;
@@ -625,6 +417,7 @@ app.post('/api/facebook/webhook/:userId', async (req, res) => {
         await logMessageSafe({ user_id: userId, platform: 'facebook', sender: senderId, incoming: text, reply: replyText });
       }
 
+      // 2) Commenti pubblici sotto i post (campo feed)
       for (const change of entry.changes || []) {
         if (change.field !== 'feed') continue;
         const val = change.value || {};
@@ -889,7 +682,7 @@ app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
 });
 
 // ======================================================
-// TOOLS AI (CALENDAR, SITI, WHATSAPP, VIDEO, BROWSE)
+// TOOLS AI (CALENDAR, SITI, WHATSAPP, VIDEO)
 // ======================================================
 async function handleUserCalendar(userId, args, req) {
   if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
@@ -1035,7 +828,6 @@ async function generateUserVideo(args) {
 }
 
 const tools = [
-  browseToolDefinition,
   {
     type: 'function',
     function: {
@@ -1126,7 +918,7 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
   const messages = [
     {
       role: 'system',
-      content: `Sei JARVIS, assistente AI operativo per Social Media Manager. Data: ${new Date().toISOString()} (Europe/Rome). Usa i tool disponibili in modo concreto e non inventare mai URL.`
+      content: `Sei JARVIS, assistente AI operativo per Social Media Manager. Data: ${new Date().toISOString()} (Europe/Rome). Usa i tool disponibili in modo concreto.`
     },
     ...cleanHistory,
     { role: 'user', content: String(message || '').slice(0, 4000) }
@@ -1134,7 +926,7 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
 
   let creditCost = 1;
   try {
-    for (let step = 0; step < 5; step++) {
+    for (let step = 0; step < 4; step++) {
       const completion = await groq.chat.completions.create({
         model: MODEL_NAME,
         messages,
@@ -1159,8 +951,7 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
         try { args = JSON.parse(toolCall.function.arguments || '{}'); } catch {}
 
         let result = { status: 'UNKNOWN_TOOL' };
-        if (toolCall.function.name === 'browse_website') result = await browseWebsite(args.url);
-        else if (toolCall.function.name === 'manage_calendar') result = await handleUserCalendar(userId, args, req);
+        if (toolCall.function.name === 'manage_calendar') result = await handleUserCalendar(userId, args, req);
         else if (toolCall.function.name === 'create_and_deploy_website') result = await deployUserSite(userId, args);
         else if (toolCall.function.name === 'configure_whatsapp_bot') result = await configureWhatsappBot(userId, args);
         else if (toolCall.function.name === 'generate_video') {
