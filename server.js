@@ -221,63 +221,84 @@ async function getChannelAndRule(userId, platform) {
 
 async function generateAIReply({ platform, systemRules, tone, incomingText, extraContext = '' }) {
   const toneInstruction = tone ? `Tono richiesto: ${tone}.` : '';
-  const systemPrompt = [
-    `Sei l'assistente automatico di vendita per il canale ${platform}. ${toneInstruction}`,
-    `Hai accesso allo strumento "browse_website" per consultare siti web in tempo reale.`,
-    `REGOLE OBBLIGATORIE ANTI-ALLUCINAZIONE:`,
-    `1. Se le regole citano un sito web (es. civitaconnect.com), DEVI obbligatoriamente chiamare "browse_website" per leggerlo prima di rispondere con prezzi, servizi, tour, voli o link.`,
-    `2. Se nella prima pagina trovi link interni pertinenti (voli, tour, noleggio auto, pacchetti, contatti), puoi chiamare "browse_website" anche su quei link per recuperare i dettagli completi.`,
-    `3. È SEVERAMENTE VIETATO inventare URL. Invia solo link ESATTI ricevuti dal risultato di "browse_website" (campo "links" o "url").`,
-    `4. Se non trovi un pacchetto specifico, dillo con chiarezza e proponi subito la soluzione migliore con i soli link reali disponibili.`,
-    `Regole impostate dal proprietario:\n${systemRules}`,
+  const baseSystem = [
+    `Sei l'assistente automatico per il canale ${platform}. ${toneInstruction}`,
+    `Segui rigorosamente queste regole:\n${systemRules}`,
     extraContext ? `Contesto: ${extraContext}` : '',
-    `Rispondi in modo chiaro, persuasivo e naturale nella lingua del cliente.`
+    `Rispondi in modo chiaro, utile e naturale nella lingua del cliente.`
   ].filter(Boolean).join('\n');
 
-  const messages = [
-    { role: 'system', content: systemPrompt },
-    { role: 'user', content: incomingText }
-  ];
+  const shouldBrowse = /https?:\/\/|civitaconnect\.com|browse_website|sito|link|prezz|tour|volo|auto/i.test(
+    `${systemRules}\n${incomingText}`
+  );
 
-  // Ciclo tool calling (fino a 4 passaggi: es. Home -> pagina Tour -> pagina Voli -> risposta finale)
-  for (let step = 0; step < 4; step++) {
-    const completion = await groq.chat.completions.create({
-      model: MODEL_NAME,
-      messages,
-      tools: [browseToolDefinition],
-      tool_choice: 'auto',
-      temperature: 0.25,
-      max_tokens: 1400
-    });
+  // 1) Tentativo con tool browse_website
+  if (shouldBrowse) {
+    try {
+      const messages = [
+        {
+          role: 'system',
+          content: `${baseSystem}\nSe devi leggere un sito, usa browse_website. Non inventare mai URL: usa solo link restituiti dal tool.`
+        },
+        { role: 'user', content: incomingText }
+      ];
 
-    const responseMsg = completion.choices?.[0]?.message;
-    if (!responseMsg) return '';
-    messages.push(responseMsg);
+      for (let step = 0; step < 3; step++) {
+        const completion = await groq.chat.completions.create({
+          model: MODEL_NAME,
+          messages,
+          tools: [browseToolDefinition],
+          tool_choice: 'auto',
+          temperature: 0.25,
+          max_tokens: 1200
+        });
 
-    if (!responseMsg.tool_calls || responseMsg.tool_calls.length === 0) {
-      return responseMsg.content?.trim() || '';
-    }
+        const responseMsg = completion.choices?.[0]?.message;
+        if (!responseMsg) break;
+        messages.push(responseMsg);
 
-    for (const toolCall of responseMsg.tool_calls) {
-      let args = {};
-      try {
-        args = JSON.parse(toolCall.function.arguments || '{}');
-      } catch {}
+        if (!responseMsg.tool_calls || responseMsg.tool_calls.length === 0) {
+          const text = responseMsg.content?.trim() || '';
+          if (text) {
+            console.log(`[AI REPLY OK ${platform}] (via browse, len=${text.length})`);
+            return text;
+          }
+          break;
+        }
 
-      let result = { status: 'UNKNOWN_TOOL' };
-      if (toolCall.function.name === 'browse_website') {
-        result = await browseWebsite(args.url);
+        for (const toolCall of responseMsg.tool_calls) {
+          let args = {};
+          try { args = JSON.parse(toolCall.function.arguments || '{}'); } catch {}
+          console.log(`[AI BROWSE ${platform}]`, args.url);
+          const result = toolCall.function.name === 'browse_website'
+            ? await browseWebsite(args.url)
+            : { status: 'UNKNOWN_TOOL' };
+
+          messages.push({
+            role: 'tool',
+            tool_call_id: toolCall.id,
+            content: JSON.stringify(result)
+          });
+        }
       }
-
-      messages.push({
-        role: 'tool',
-        tool_call_id: toolCall.id,
-        content: JSON.stringify(result)
-      });
+    } catch (err) {
+      console.error(`[AI BROWSE FALLBACK ${platform}]`, err.message);
     }
   }
 
-  return '';
+  // 2) Fallback garantito (identico al comportamento che funzionava prima)
+  const fallback = await groq.chat.completions.create({
+    model: MODEL_NAME,
+    messages: [
+      { role: 'system', content: baseSystem },
+      { role: 'user', content: incomingText }
+    ],
+    temperature: 0.3
+  });
+
+  const fallbackText = fallback.choices?.[0]?.message?.content?.trim() || '';
+  console.log(`[AI REPLY OK ${platform}] (fallback, len=${fallbackText.length})`);
+  return fallbackText;
 }
 
 async function logMessageSafe(payload) {
