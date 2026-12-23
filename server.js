@@ -28,7 +28,6 @@ app.use(express.static('public'));
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 const MODEL_NAME = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
-const FALLBACK_MODEL = process.env.GROQ_FALLBACK_MODEL || 'llama-3.3-70b-versatile';
 const STT_MODEL = process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo';
 const BASE_URL = (process.env.BASE_URL || '').replace(/\/+$/, '');
 const GRAPH_API_VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
@@ -83,7 +82,6 @@ function extractHtmlTextAndLinks(html, baseUrl) {
   const links = [];
   const seen = new Set();
 
-  // Estrae solo URL reali dagli attributi href
   const hrefRegex = /href\s*=\s*["']([^"'#]+)["']/gi;
   let match;
   while ((match = hrefRegex.exec(html)) !== null) {
@@ -100,7 +98,6 @@ function extractHtmlTextAndLinks(html, baseUrl) {
     }
   }
 
-  // Rimuove script, style e tag HTML lasciando testo leggibile
   const cleanText = html
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
@@ -113,18 +110,13 @@ function extractHtmlTextAndLinks(html, baseUrl) {
     .replace(/\s+/g, ' ')
     .trim();
 
-  return {
-    text: cleanText.slice(0, 6000),
-    links
-  };
+  return { text: cleanText.slice(0, 6000), links };
 }
 
 async function browseWebsite(targetUrl) {
   let cleanUrl = String(targetUrl || '').trim();
   if (!cleanUrl) return { status: 'ERROR', message: 'URL mancante' };
-  if (!/^https?:\/\//i.test(cleanUrl)) {
-    cleanUrl = `https://${cleanUrl}`;
-  }
+  if (!/^https?:\/\//i.test(cleanUrl)) cleanUrl = `https://${cleanUrl}`;
 
   try {
     const controller = new AbortController();
@@ -166,12 +158,7 @@ async function browseWebsite(targetUrl) {
     }
 
     const { text, links } = extractHtmlTextAndLinks(bodyText, response.url || cleanUrl);
-    return {
-      status: 'OK',
-      url: response.url || cleanUrl,
-      text,
-      links
-    };
+    return { status: 'OK', url: response.url || cleanUrl, text, links };
   } catch (err) {
     return {
       status: 'ERROR',
@@ -185,14 +172,11 @@ const browseToolDefinition = {
   type: 'function',
   function: {
     name: 'browse_website',
-    description: 'Apre e legge in tempo reale una pagina web (es. https://www.civitaconnect.com) estraendo testo, servizi, prezzi e la lista di TUTTI i link reali presenti nella pagina.',
+    description: 'Apre e legge in tempo reale una pagina web estraendo testo, servizi, prezzi e link reali.',
     parameters: {
       type: 'object',
       properties: {
-        url: {
-          type: 'string',
-          description: 'URL completo da consultare (es. https://www.civitaconnect.com oppure uno dei link trovati).'
-        }
+        url: { type: 'string', description: 'URL completo da consultare.' }
       },
       required: ['url']
     }
@@ -220,26 +204,35 @@ async function getChannelAndRule(userId, platform) {
   return { channel, rule };
 }
 
+function sanitizeRulesWithoutToolNames(raw) {
+  return String(raw || '')
+    .replace(/browse_website/gi, 'consultazione del sito')
+    .replace(/browser\.(search|open)/gi, 'consultazione del sito')
+    .replace(/apri(li)? con\s+`?browse_website`?/gi, 'fai riferimento alle pagine del sito');
+}
+
 async function generateAIReply({ platform, systemRules, tone, incomingText, extraContext = '' }) {
   const toneInstruction = tone ? `Tono richiesto: ${tone}.` : '';
+  const cleanRules = sanitizeRulesWithoutToolNames(systemRules);
   const baseSystem = [
-    `Sei l'assistente automatico per il canale ${platform}. ${toneInstruction}`,
-    `Segui rigorosamente queste regole:\n${systemRules}`,
+    `Sei l'assistente automatico di Artsoftware2022 per il canale ${platform}. ${toneInstruction}`,
+    `Segui rigorosamente queste regole:\n${cleanRules}`,
     extraContext ? `Contesto: ${extraContext}` : '',
     `Rispondi in modo chiaro, utile e naturale nella lingua del cliente.`
   ].filter(Boolean).join('\n');
 
-  const shouldBrowse = /https?:\/\/|civitaconnect\.com|browse_website|sito|link|prezz|tour|volo|auto/i.test(
+  const shouldBrowse = /https?:\/\/|civitaconnect\.com|sito|link|prezz|tour|volo|auto/i.test(
     `${systemRules}\n${incomingText}`
   );
 
-  // 1) Tentativo con tool browse_website
+  const browsedPages = [];
+
   if (shouldBrowse) {
     try {
       const messages = [
         {
           role: 'system',
-          content: `${baseSystem}\nSe devi leggere un sito, usa SOLO browse_website. Non inventare mai URL: usa solo link restituiti dal tool.`
+          content: `${baseSystem}\nSe devi consultare un sito, usa solo il tool disponibile. Non inventare mai URL.`
         },
         { role: 'user', content: incomingText }
       ];
@@ -261,7 +254,7 @@ async function generateAIReply({ platform, systemRules, tone, incomingText, extr
         if (!responseMsg.tool_calls || responseMsg.tool_calls.length === 0) {
           const text = responseMsg.content?.trim() || '';
           if (text) {
-            console.log(`[AI REPLY OK ${platform}] (via browse, len=${text.length})`);
+            console.log(`[AI REPLY OK ${platform}] (browse, len=${text.length})`);
             return text;
           }
           break;
@@ -271,9 +264,18 @@ async function generateAIReply({ platform, systemRules, tone, incomingText, extr
           let args = {};
           try { args = JSON.parse(toolCall.function.arguments || '{}'); } catch {}
           console.log(`[AI BROWSE ${platform}]`, args.url);
+
           const result = toolCall.function.name === 'browse_website'
             ? await browseWebsite(args.url)
-            : { status: 'UNKNOWN_TOOL' };
+            : { status: 'UNSUPPORTED_TOOL' };
+
+          if (result.status === 'OK') {
+            browsedPages.push({
+              url: result.url,
+              links: (result.links || []).slice(0, 15),
+              excerpt: (result.text || '').slice(0, 1500)
+            });
+          }
 
           messages.push({
             role: 'tool',
@@ -287,21 +289,22 @@ async function generateAIReply({ platform, systemRules, tone, incomingText, extr
     }
   }
 
-  // 2) Fallback con modello che non invoca tool built-in browser.open / browser.search
+  // Fallback sullo stesso MODEL_NAME senza tool attivi, passando solo i dati già letti
   try {
-    const cleanRulesForFallback = String(systemRules || '')
-      .replace(/browse_website/gi, 'consultazione del sito')
-      .replace(/apri(li)? con\s+`?browse_website`?/gi, 'fai riferimento alle pagine del sito');
+    const pagesContext = browsedPages.length
+      ? `\nPagine già lette:\n${JSON.stringify(browsedPages)}`
+      : '';
 
     const fallback = await groq.chat.completions.create({
-      model: FALLBACK_MODEL,
+      model: MODEL_NAME,
       messages: [
         {
           role: 'system',
-          content: `Sei l'assistente automatico per il canale ${platform}. ${toneInstruction}\n${cleanRulesForFallback}${extraContext ? `\nContesto: ${extraContext}` : ''}\nRispondi SOLO con testo normale. NON hai tool o browser in questo turno e NON devi inventare URL.`
+          content: `${baseSystem}${pagesContext}\nRispondi SOLO con testo semplice. Non chiamare alcun tool e non inventare URL.`
         },
         { role: 'user', content: incomingText }
       ],
+      tool_choice: 'none',
       temperature: 0.3
     });
 
@@ -582,7 +585,6 @@ app.post('/api/facebook/webhook/:userId', async (req, res) => {
     for (const entry of body.entry || []) {
       const pageId = String(entry.id || channel?.account_id || '');
 
-      // 1) Messaggi privati (Messenger DM)
       for (const ev of entry.messaging || []) {
         const senderId = ev.sender?.id;
         const text = ev.message?.text;
@@ -620,7 +622,6 @@ app.post('/api/facebook/webhook/:userId', async (req, res) => {
         await logMessageSafe({ user_id: userId, platform: 'facebook', sender: senderId, incoming: text, reply: replyText });
       }
 
-      // 2) Commenti pubblici sotto i post (campo feed)
       for (const change of entry.changes || []) {
         if (change.field !== 'feed') continue;
         const val = change.value || {};
@@ -1122,7 +1123,7 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
   const messages = [
     {
       role: 'system',
-      content: `Sei JARVIS, assistente AI operativo per Social Media Manager. Data: ${new Date().toISOString()} (Europe/Rome). Usa sempre "browse_website" quando devi consultare un sito web (es. civitaconnect.com) e non inventare MAI URL: restituisci solo i link reali estratti dal sito.`
+      content: `Sei JARVIS, assistente AI operativo per Social Media Manager. Data: ${new Date().toISOString()} (Europe/Rome). Usa i tool disponibili in modo concreto e non inventare mai URL.`
     },
     ...cleanHistory,
     { role: 'user', content: String(message || '').slice(0, 4000) }
@@ -1136,8 +1137,8 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
         messages,
         tools,
         tool_choice: 'auto',
-        temperature: 0.3,
-        max_tokens: wantsWebsite ? 4096 : 1400
+        temperature: 0.35,
+        max_tokens: wantsWebsite ? 4096 : 1200
       });
 
       const responseMsg = completion.choices?.[0]?.message;
