@@ -214,81 +214,84 @@ function sanitizeRulesWithoutToolNames(raw) {
 async function generateAIReply({ platform, systemRules, tone, incomingText, extraContext = '' }) {
   const toneInstruction = tone ? `Tono richiesto: ${tone}.` : '';
   const cleanRules = sanitizeRulesWithoutToolNames(systemRules);
-  const baseSystem = [
-    `Sei l'assistente automatico di Artsoftware2022 per il canale ${platform}. ${toneInstruction}`,
-    `Segui rigorosamente queste regole:\n${cleanRules}`,
-    extraContext ? `Contesto: ${extraContext}` : '',
-    `Rispondi in modo chiaro, utile e naturale nella lingua del cliente.`
-  ].filter(Boolean).join('\n');
 
-  const shouldBrowse = /https?:\/\/|civitaconnect\.com|sito|link|prezz|tour|volo|auto/i.test(
-    `${systemRules}\n${incomingText}`
-  );
-
-  const browsedPages = [];
-
-  if (shouldBrowse) {
-    try {
-      const messages = [
-        {
-          role: 'system',
-          content: `${baseSystem}\nSe devi consultare un sito, usa solo il tool disponibile. Non inventare mai URL.`
-        },
-        { role: 'user', content: incomingText }
-      ];
-
-      for (let step = 0; step < 3; step++) {
-        const completion = await groq.chat.completions.create({
-          model: MODEL_NAME,
-          messages,
-          tools: [browseToolDefinition],
-          tool_choice: 'auto',
-          temperature: 0.25,
-          max_tokens: 1200
-        });
-
-        const responseMsg = completion.choices?.[0]?.message;
-        if (!responseMsg) break;
-        messages.push(responseMsg);
-
-        if (!responseMsg.tool_calls || responseMsg.tool_calls.length === 0) {
-          const text = responseMsg.content?.trim() || '';
-          if (text) {
-            console.log(`[AI REPLY OK ${platform}] (browse, len=${text.length})`);
-            return text;
-          }
-          break;
-        }
-
-        for (const toolCall of responseMsg.tool_calls) {
-          let args = {};
-          try { args = JSON.parse(toolCall.function.arguments || '{}'); } catch {}
-          console.log(`[AI BROWSE ${platform}]`, args.url);
-
-          const result = toolCall.function.name === 'browse_website'
-            ? await browseWebsite(args.url)
-            : { status: 'UNSUPPORTED_TOOL' };
-
-          if (result.status === 'OK') {
-            browsedPages.push({
-              url: result.url,
-              links: (result.links || []).slice(0, 15),
-              excerpt: (result.text || '').slice(0, 1500)
-            });
-          }
-
-          messages.push({
-            role: 'tool',
-            tool_call_id: toolCall.id,
-            content: JSON.stringify(result)
-          });
-        }
-      }
-    } catch (err) {
-      console.error(`[AI BROWSE FALLBACK ${platform}]`, err.message);
+  // 1) Pre-lettura diretta dei URL presenti nelle regole (zero tool call allucinati)
+  const urlMatches = [...new Set(`${systemRules}\n${incomingText}`.match(/https?:\/\/[^\s"'<>)]+/gi) || [])];
+  const preloadedPages = [];
+  for (const rawUrl of urlMatches.slice(0, 3)) {
+    const page = await browseWebsite(rawUrl);
+    if (page.status === 'OK') {
+      console.log(`[AI BROWSE ${platform}]`, page.url);
+      preloadedPages.push({
+        url: page.url,
+        links: (page.links || []).slice(0, 20),
+        excerpt: (page.text || '').slice(0, 2200)
+      });
     }
   }
 
+  const contextBlock = preloadedPages.length
+    ? `\nDati reali estratti dal sito (usa SOLO questi URL e queste informazioni):\n${JSON.stringify(preloadedPages)}`
+    : '';
+
+  const baseSystem = [
+    `Sei l'assistente automatico di Artsoftware2022 per il canale ${platform}. ${toneInstruction}`,
+    `Segui rigorosamente queste regole:\n${cleanRules}`,
+    contextBlock,
+    extraContext ? `Contesto: ${extraContext}` : '',
+    `Rispondi in modo chiaro, utile e naturale nella lingua del cliente. Non inventare mai URL e non citare nomi di strumenti o funzioni.`
+  ].filter(Boolean).join('\n');
+
+  // 2) Chiamata principale SENZA tools (evita tool_use_failed e "Tool choice is none")
+  try {
+    const completion = await groq.chat.completions.create({
+      model: MODEL_NAME,
+      messages: [
+        { role: 'system', content: baseSystem },
+        { role: 'user', content: incomingText }
+      ],
+      temperature: 0.3,
+      max_tokens: 1200
+    });
+
+    const text = completion.choices?.[0]?.message?.content?.trim() || '';
+    if (text) {
+      console.log(`[AI REPLY OK ${platform}] (direct, len=${text.length})`);
+      return text;
+    }
+  } catch (err) {
+    console.error(`[AI DIRECT ERROR ${platform}]`, err.message);
+
+    // Se Groq restituisce failed_generation con un URL, prova a leggerlo e rifare un giro
+    const failedUrlMatch = String(err.message || '').match(/https?:\/\/[^\s"'\\}]+/);
+    if (failedUrlMatch) {
+      try {
+        const extraPage = await browseWebsite(failedUrlMatch[0]);
+        const retryCompletion = await groq.chat.completions.create({
+          model: MODEL_NAME,
+          messages: [
+            {
+              role: 'system',
+              content: `${baseSystem}\nContenuto aggiuntivo letto: ${JSON.stringify(extraPage).slice(0, 3000)}`
+            },
+            { role: 'user', content: incomingText }
+          ],
+          temperature: 0.3,
+          max_tokens: 1200
+        });
+        const retryText = retryCompletion.choices?.[0]?.message?.content?.trim() || '';
+        if (retryText) {
+          console.log(`[AI REPLY OK ${platform}] (retry-url, len=${retryText.length})`);
+          return retryText;
+        }
+      } catch (retryErr) {
+        console.error(`[AI RETRY ERROR ${platform}]`, retryErr.message);
+      }
+    }
+  }
+
+  return 'Grazie per averci scritto! Ti abbiamo inviato le informazioni principali: se vuoi un preventivo dettagliato o assistenza diretta, indicaci date e preferenze qui in chat.';
+}
   // Fallback sullo stesso MODEL_NAME senza tool attivi, passando solo i dati già letti
   try {
     const pagesContext = browsedPages.length
