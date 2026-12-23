@@ -76,7 +76,7 @@ app.get('/api/config', (req, res) => {
 });
 
 // ======================================================
-// HELPER CONDIVISI (REGOLE AI, CREDENZIALI, LOG)
+// HELPER CONDIVISI (MEMORIA, REGOLE AI, CREDENZIALI, LOG)
 // ======================================================
 async function getChannelAndRule(userId, platform) {
   const [{ data: channel }, { data: rule }] = await Promise.all([
@@ -96,27 +96,100 @@ async function getChannelAndRule(userId, platform) {
   return { channel, rule };
 }
 
-async function generateAIReply({ platform, systemRules, tone, incomingText, extraContext = '' }) {
-  const toneInstruction = tone ? `Tono richiesto: ${tone}.` : '';
+async function getConversationHistory(userId, platform, sender, limit = 8) {
+  if (!userId || !platform || !sender) return [];
+  try {
+    let query = supabase
+      .from('message_logs')
+      .select('incoming, reply, created_at')
+      .eq('user_id', userId)
+      .eq('platform', platform)
+      .eq('sender', sender)
+      .order('created_at', { ascending: false })
+      .limit(limit);
+
+    let { data, error } = await query;
+
+    // Fallback se la tabella non ha la colonna created_at
+    if (error) {
+      const retry = await supabase
+        .from('message_logs')
+        .select('incoming, reply')
+        .eq('user_id', userId)
+        .eq('platform', platform)
+        .eq('sender', sender)
+        .limit(limit);
+      data = retry.data;
+    }
+
+    if (!Array.isArray(data) || data.length === 0) return [];
+
+    const chronological = [...data].reverse();
+    const turns = [];
+    for (const row of chronological) {
+      if (row.incoming) turns.push({ role: 'user', content: String(row.incoming).slice(0, 800) });
+      if (row.reply) turns.push({ role: 'assistant', content: String(row.reply).slice(0, 800) });
+    }
+    return turns;
+  } catch {
+    return [];
+  }
+}
+
+function getStyleGuideByPlatform(platform) {
+  if (platform === 'whatsapp' || platform === 'facebook') {
+    return 'Scrivi come in una chat normale: frasi brevi, naturali, dirette. Niente muri di testo, niente elenchi puntati se non richiesti, massimo 2-4 frasi.';
+  }
+  if (platform === 'email') {
+    return 'Scrivi un’email chiara, cordiale e sintetica, senza giri di parole inutili.';
+  }
+  return 'Rispondi in modo naturale, sintetico e conversazionale.';
+}
+
+async function generateAIReply({
+  platform,
+  systemRules,
+  tone,
+  incomingText,
+  extraContext = '',
+  history = []
+}) {
+  const toneInstruction = tone ? `Tono: ${tone}.` : '';
+  const styleGuide = getStyleGuideByPlatform(platform);
+  const maxTokens = platform === 'email' ? 450 : 260;
+
+  const messages = [
+    {
+      role: 'system',
+      content:
+        `Sei l'assistente di Artsoftware2022 su ${platform}. ${toneInstruction}\n` +
+        `${styleGuide}\n` +
+        `Mantieni coerenza con la conversazione precedente: se l'utente risponde "sì", "ok", "va bene" o con un dato, collegalo all'ultima domanda fatta.\n` +
+        `Regole:\n${systemRules}` +
+        (extraContext ? `\nContesto: ${extraContext}` : '')
+    },
+    ...history,
+    { role: 'user', content: incomingText }
+  ];
+
   const completion = await groq.chat.completions.create({
     model: MODEL_NAME,
-    messages: [
-      {
-        role: 'system',
-        content: `Sei l'assistente automatico di Artsoftware2022 per il canale ${platform}. ${toneInstruction}\nSegui rigorosamente queste regole:\n${systemRules}\nRispondi in modo chiaro, utile e naturale nella lingua del cliente.${extraContext ? `\nContesto: ${extraContext}` : ''}`
-      },
-      { role: 'user', content: incomingText }
-    ],
-    temperature: 0.3
+    messages,
+    temperature: 0.45,
+    max_tokens: maxTokens
   });
+
   return completion.choices?.[0]?.message?.content?.trim() || '';
 }
 
 async function logMessageSafe(payload) {
   try {
-    await supabase.from('message_logs').insert(payload);
+    await supabase.from('message_logs').insert({
+      created_at: new Date().toISOString(),
+      ...payload
+    });
   } catch {
-    // Ignora se la tabella non esiste ancora
+    // Ignora se la tabella non esiste ancora o ha schema diverso
   }
 }
 
@@ -234,12 +307,12 @@ async function startWhatsAppQRSession(userId) {
         );
         incomingText = await transcribeAudioBuffer(buffer, audioMsg.mimetype || 'audio/ogg; codecs=opus');
         if (!incomingText) {
-          await sock.sendMessage(jid, { text: 'Ho ricevuto il tuo vocale ma non sono riuscito a capirlo. Puoi riscriverlo o riprovare?' });
+          await sock.sendMessage(jid, { text: 'Non ho capito bene il vocale, me lo riscrivi?' });
           return;
         }
       } catch (err) {
         console.error('Errore trascrizione vocale WA:', err.message);
-        await sock.sendMessage(jid, { text: 'Non sono riuscito ad ascoltare il vocale al momento. Scrivimi pure un messaggio di testo.' });
+        await sock.sendMessage(jid, { text: 'Non riesco ad ascoltare il vocale ora, scrivimi pure qui.' });
         return;
       }
     }
@@ -256,12 +329,15 @@ async function startWhatsAppQRSession(userId) {
     if (!isActive || !systemRules) return;
 
     try {
+      await sock.sendPresenceUpdate('composing', jid);
+      const history = await getConversationHistory(userId, 'whatsapp', jid, 8);
       const reply = await generateAIReply({
         platform: 'whatsapp',
         systemRules,
         tone: rule?.tone,
         incomingText,
-        extraContext: 'Se l utente ha inviato un vocale, rispondi direttamente al contenuto trascritto.'
+        history,
+        extraContext: audioMsg ? 'Messaggio vocale trascritto.' : ''
       });
       if (reply) {
         await sock.sendMessage(jid, { text: reply });
@@ -351,7 +427,6 @@ app.post('/api/facebook/webhook/:userId', async (req, res) => {
   try {
     const { userId } = req.params;
     const body = req.body;
-    console.log('[FB IN]', userId, JSON.stringify(body));
 
     if (body?.object !== 'page') return;
 
@@ -366,14 +441,6 @@ app.post('/api/facebook/webhook/:userId', async (req, res) => {
     const isActive = (rule?.active !== false) && (channel?.active !== false);
     const systemRules = rule?.system_rules;
 
-    console.log('[FB CHECK]', {
-      userId,
-      hasRule: Boolean(systemRules),
-      ruleActive: rule?.active,
-      chanActive: channel?.active,
-      hasToken: Boolean(pageToken)
-    });
-
     if (!isActive || !systemRules || !pageToken) return;
 
     for (const entry of body.entry || []) {
@@ -381,18 +448,20 @@ app.post('/api/facebook/webhook/:userId', async (req, res) => {
 
       // 1) Messaggi privati (Messenger DM)
       for (const ev of entry.messaging || []) {
-        const senderId = ev.sender?.id;
+        const senderId = String(ev.sender?.id || '');
         const text = ev.message?.text;
         const mid = ev.message?.mid;
-        if (!senderId || !text || ev.message?.is_echo || String(senderId) === pageId) continue;
+        if (!senderId || !text || ev.message?.is_echo || senderId === pageId) continue;
         if (isDuplicateEvent(`dm:${mid || `${senderId}:${text}`}`)) continue;
 
+        const history = await getConversationHistory(userId, 'facebook', senderId, 8);
         const replyText = await generateAIReply({
           platform: 'facebook',
           systemRules,
           tone: rule?.tone,
           incomingText: text,
-          extraContext: 'Messaggio privato su Messenger.'
+          history,
+          extraContext: 'Messenger DM.'
         });
         if (!replyText) continue;
 
@@ -432,12 +501,15 @@ app.post('/api/facebook/webhook/:userId', async (req, res) => {
         if (!commentId || !message || !fromId || fromId === pageId) continue;
         if (isDuplicateEvent(`comment:${commentId}`)) continue;
 
+        const senderKey = `comment:${fromId}`;
+        const history = await getConversationHistory(userId, 'facebook', senderKey, 4);
         const replyText = await generateAIReply({
           platform: 'facebook',
           systemRules,
           tone: rule?.tone,
           incomingText: message,
-          extraContext: `Risposta pubblica a un commento di ${fromName} sotto il post ${postId}. Sii breve e invitalo in DM se serve un preventivo.`
+          history,
+          extraContext: `Commento pubblico di ${fromName} sul post ${postId}. Risposta brevissima, invita in DM se serve un preventivo.`
         });
         if (!replyText) continue;
 
@@ -458,7 +530,7 @@ app.post('/api/facebook/webhook/:userId', async (req, res) => {
         await logMessageSafe({
           user_id: userId,
           platform: 'facebook',
-          sender: `comment:${fromId}`,
+          sender: senderKey,
           incoming: message,
           reply: replyText
         });
@@ -536,11 +608,13 @@ app.post('/api/email/webhook/:userId', async (req, res) => {
       return res.status(200).json({ ok: true, skipped: 'inactive_or_no_rules' });
     }
 
+    const history = await getConversationHistory(userId, 'email', from, 6);
     const replyText = await generateAIReply({
       platform: 'email',
       systemRules,
       tone: rule?.tone,
       incomingText: text,
+      history,
       extraContext: `Oggetto email: ${subject}`
     });
 
@@ -657,11 +731,13 @@ app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
     const systemRules = rule?.system_rules || bot?.system_rules;
     if (!isActive || !systemRules) return;
 
+    const history = await getConversationHistory(userId, 'whatsapp', senderPhone, 8);
     const replyText = await generateAIReply({
       platform: 'whatsapp',
       systemRules,
       tone: rule?.tone,
-      incomingText
+      incomingText,
+      history
     });
 
     if (replyText && phoneNumberId && accessToken) {
@@ -893,6 +969,8 @@ const tools = [
 app.post('/api/jarvis', requireAuth, async (req, res) => {
   const userId = req.user.id;
   const { message, history = [] } = req.body;
+  const cleanMessage = String(message || '').trim().slice(0, 4000);
+  if (!cleanMessage) return res.status(400).json({ reply: 'Scrivi pure un messaggio.' });
 
   const { data: profile, error: profileError } = await supabase
     .from('profiles')
@@ -902,26 +980,38 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
 
   if (profileError || !profile) return res.status(500).json({ reply: 'Errore lettura profilo.' });
 
-  const wantsVideo = /video|clip|reel|animazione/i.test(message || '');
-  const wantsWebsite = /sito|landing|pagina|3d|web/i.test(message || '');
+  const wantsVideo = /video|clip|reel|animazione/i.test(cleanMessage);
+  const wantsWebsite = /sito|landing|pagina|3d|web/i.test(cleanMessage);
   if (profile.credits <= 0 || (wantsVideo && profile.credits < 10)) {
     return res.status(402).json({ reply: 'Crediti insufficienti.' });
   }
 
-  const cleanHistory = Array.isArray(history)
-    ? history.slice(-4).map(m => ({
-        role: m.role,
-        content: typeof m.content === 'string' && m.content.length > 1500 ? m.content.slice(0, 1500) + '...' : m.content
-      }))
+  let cleanHistory = Array.isArray(history)
+    ? history
+        .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+        .slice(-16)
+        .map(m => ({
+          role: m.role,
+          content: m.content.length > 1800 ? m.content.slice(0, 1800) + '...' : m.content
+        }))
     : [];
+
+  // Se il client non ha inviato history (es. refresh), recupera gli ultimi turni dal log
+  if (cleanHistory.length === 0) {
+    cleanHistory = await getConversationHistory(userId, 'jarvis_web', userId, 8);
+  }
 
   const messages = [
     {
       role: 'system',
-      content: `Sei JARVIS, assistente AI operativo per Social Media Manager. Data: ${new Date().toISOString()} (Europe/Rome). Usa i tool disponibili in modo concreto.`
+      content:
+        `Sei JARVIS, assistente AI operativo per Social Media Manager. Data: ${new Date().toISOString()} (Europe/Rome). ` +
+        `Parla in modo naturale, diretto e colloquiale, come in una vera conversazione: evita muri di testo o elenchi lunghi se non servono. ` +
+        `Ricorda sempre il filo della chat (se l'utente dice "sì" o conferma, esegui o prosegui coerentemente con l'ultima domanda). ` +
+        `Usa i tool solo quando serve davvero.`
     },
     ...cleanHistory,
-    { role: 'user', content: String(message || '').slice(0, 4000) }
+    { role: 'user', content: cleanMessage }
   ];
 
   let creditCost = 1;
@@ -932,8 +1022,8 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
         messages,
         tools,
         tool_choice: 'auto',
-        temperature: 0.35,
-        max_tokens: wantsWebsite ? 4096 : 1200
+        temperature: 0.45,
+        max_tokens: wantsWebsite ? 4096 : 550
       });
 
       const responseMsg = completion.choices?.[0]?.message;
@@ -941,9 +1031,17 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
       messages.push(responseMsg);
 
       if (!responseMsg.tool_calls || responseMsg.tool_calls.length === 0) {
+        const replyText = (responseMsg.content || 'Fatto.').trim();
         const newCredits = Math.max(0, profile.credits - creditCost);
         await supabase.from('profiles').update({ credits: newCredits }).eq('id', userId);
-        return res.json({ reply: responseMsg.content || 'Fatto.', auth_url: req.authUrl || null, credits: newCredits });
+        await logMessageSafe({
+          user_id: userId,
+          platform: 'jarvis_web',
+          sender: userId,
+          incoming: cleanMessage,
+          reply: replyText
+        });
+        return res.json({ reply: replyText, auth_url: req.authUrl || null, credits: newCredits });
       }
 
       for (const toolCall of responseMsg.tool_calls) {
@@ -965,6 +1063,13 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
 
     const newCredits = Math.max(0, profile.credits - creditCost);
     await supabase.from('profiles').update({ credits: newCredits }).eq('id', userId);
+    await logMessageSafe({
+      user_id: userId,
+      platform: 'jarvis_web',
+      sender: userId,
+      incoming: cleanMessage,
+      reply: 'Azione completata.'
+    });
     res.json({ reply: 'Azione completata.', credits: newCredits });
   } catch (err) {
     res.status(500).json({ reply: 'Errore: ' + err.message });
