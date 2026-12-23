@@ -76,6 +76,129 @@ app.get('/api/config', (req, res) => {
 });
 
 // ======================================================
+// MOTORE DI NAVIGAZIONE SITI REALI (ZERO LINK INVENTATI)
+// ======================================================
+function extractHtmlTextAndLinks(html, baseUrl) {
+  const links = [];
+  const seen = new Set();
+
+  // Estrae solo URL reali dagli attributi href
+  const hrefRegex = /href\s*=\s*["']([^"'#]+)["']/gi;
+  let match;
+  while ((match = hrefRegex.exec(html)) !== null) {
+    const raw = match[1].trim();
+    if (/^(mailto:|tel:|javascript:)/i.test(raw)) continue;
+    try {
+      const fullUrl = new URL(raw, baseUrl).href;
+      if (!seen.has(fullUrl) && links.length < 40) {
+        seen.add(fullUrl);
+        links.push(fullUrl);
+      }
+    } catch {
+      // ignora URL malformati
+    }
+  }
+
+  // Rimuove script, style e tag HTML lasciando testo leggibile
+  const cleanText = html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return {
+    text: cleanText.slice(0, 6000),
+    links
+  };
+}
+
+async function browseWebsite(targetUrl) {
+  let cleanUrl = String(targetUrl || '').trim();
+  if (!cleanUrl) return { status: 'ERROR', message: 'URL mancante' };
+  if (!/^https?:\/\//i.test(cleanUrl)) {
+    cleanUrl = `https://${cleanUrl}`;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+
+    const response = await fetch(cleanUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'it-IT,it;q=0.9,en;q=0.8'
+      }
+    });
+
+    clearTimeout(timer);
+
+    if (!response.ok) {
+      return {
+        status: 'HTTP_ERROR',
+        url: response.url || cleanUrl,
+        http_status: response.status,
+        message: `Impossibile leggere la pagina (HTTP ${response.status})`
+      };
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    const bodyText = await response.text();
+
+    if (contentType.includes('application/json')) {
+      return {
+        status: 'OK',
+        url: response.url || cleanUrl,
+        content_type: 'json',
+        text: bodyText.slice(0, 6000),
+        links: []
+      };
+    }
+
+    const { text, links } = extractHtmlTextAndLinks(bodyText, response.url || cleanUrl);
+    return {
+      status: 'OK',
+      url: response.url || cleanUrl,
+      text,
+      links
+    };
+  } catch (err) {
+    return {
+      status: 'ERROR',
+      url: cleanUrl,
+      message: err.name === 'AbortError' ? 'Timeout nella lettura del sito' : err.message
+    };
+  }
+}
+
+const browseToolDefinition = {
+  type: 'function',
+  function: {
+    name: 'browse_website',
+    description: 'Apre e legge in tempo reale una pagina web (es. https://www.civitaconnect.com) estraendo testo, servizi, prezzi e la lista di TUTTI i link reali presenti nella pagina.',
+    parameters: {
+      type: 'object',
+      properties: {
+        url: {
+          type: 'string',
+          description: 'URL completo da consultare (es. https://www.civitaconnect.com oppure uno dei link trovati).'
+        }
+      },
+      required: ['url']
+    }
+  }
+};
+
+// ======================================================
 // HELPER CONDIVISI (REGOLE AI, CREDENZIALI, LOG)
 // ======================================================
 async function getChannelAndRule(userId, platform) {
@@ -98,18 +221,63 @@ async function getChannelAndRule(userId, platform) {
 
 async function generateAIReply({ platform, systemRules, tone, incomingText, extraContext = '' }) {
   const toneInstruction = tone ? `Tono richiesto: ${tone}.` : '';
-  const completion = await groq.chat.completions.create({
-    model: MODEL_NAME,
-    messages: [
-      {
-        role: 'system',
-        content: `Sei l'assistente automatico di Artsoftware2022 per il canale ${platform}. ${toneInstruction}\nSegui rigorosamente queste regole:\n${systemRules}\nRispondi in modo chiaro, utile e naturale nella lingua del cliente.${extraContext ? `\nContesto: ${extraContext}` : ''}`
-      },
-      { role: 'user', content: incomingText }
-    ],
-    temperature: 0.3
-  });
-  return completion.choices?.[0]?.message?.content?.trim() || '';
+  const systemPrompt = [
+    `Sei l'assistente automatico di vendita per il canale ${platform}. ${toneInstruction}`,
+    `Hai accesso allo strumento "browse_website" per consultare siti web in tempo reale.`,
+    `REGOLE OBBLIGATORIE ANTI-ALLUCINAZIONE:`,
+    `1. Se le regole citano un sito web (es. civitaconnect.com), DEVI obbligatoriamente chiamare "browse_website" per leggerlo prima di rispondere con prezzi, servizi, tour, voli o link.`,
+    `2. Se nella prima pagina trovi link interni pertinenti (voli, tour, noleggio auto, pacchetti, contatti), puoi chiamare "browse_website" anche su quei link per recuperare i dettagli completi.`,
+    `3. È SEVERAMENTE VIETATO inventare URL. Invia solo link ESATTI ricevuti dal risultato di "browse_website" (campo "links" o "url").`,
+    `4. Se non trovi un pacchetto specifico, dillo con chiarezza e proponi subito la soluzione migliore con i soli link reali disponibili.`,
+    `Regole impostate dal proprietario:\n${systemRules}`,
+    extraContext ? `Contesto: ${extraContext}` : '',
+    `Rispondi in modo chiaro, persuasivo e naturale nella lingua del cliente.`
+  ].filter(Boolean).join('\n');
+
+  const messages = [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: incomingText }
+  ];
+
+  // Ciclo tool calling (fino a 4 passaggi: es. Home -> pagina Tour -> pagina Voli -> risposta finale)
+  for (let step = 0; step < 4; step++) {
+    const completion = await groq.chat.completions.create({
+      model: MODEL_NAME,
+      messages,
+      tools: [browseToolDefinition],
+      tool_choice: 'auto',
+      temperature: 0.25,
+      max_tokens: 1400
+    });
+
+    const responseMsg = completion.choices?.[0]?.message;
+    if (!responseMsg) return '';
+    messages.push(responseMsg);
+
+    if (!responseMsg.tool_calls || responseMsg.tool_calls.length === 0) {
+      return responseMsg.content?.trim() || '';
+    }
+
+    for (const toolCall of responseMsg.tool_calls) {
+      let args = {};
+      try {
+        args = JSON.parse(toolCall.function.arguments || '{}');
+      } catch {}
+
+      let result = { status: 'UNKNOWN_TOOL' };
+      if (toolCall.function.name === 'browse_website') {
+        result = await browseWebsite(args.url);
+      }
+
+      messages.push({
+        role: 'tool',
+        tool_call_id: toolCall.id,
+        content: JSON.stringify(result)
+      });
+    }
+  }
+
+  return '';
 }
 
 async function logMessageSafe(payload) {
@@ -256,6 +424,7 @@ async function startWhatsAppQRSession(userId) {
     if (!isActive || !systemRules) return;
 
     try {
+      await sock.sendPresenceUpdate('composing', jid);
       const reply = await generateAIReply({
         platform: 'whatsapp',
         systemRules,
@@ -682,7 +851,7 @@ app.post('/api/whatsapp/webhook/:userId', async (req, res) => {
 });
 
 // ======================================================
-// TOOLS AI (CALENDAR, SITI, WHATSAPP, VIDEO)
+// TOOLS AI (CALENDAR, SITI, WHATSAPP, VIDEO, BROWSE)
 // ======================================================
 async function handleUserCalendar(userId, args, req) {
   if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
@@ -828,6 +997,7 @@ async function generateUserVideo(args) {
 }
 
 const tools = [
+  browseToolDefinition,
   {
     type: 'function',
     function: {
@@ -918,7 +1088,7 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
   const messages = [
     {
       role: 'system',
-      content: `Sei JARVIS, assistente AI operativo per Social Media Manager. Data: ${new Date().toISOString()} (Europe/Rome). Usa i tool disponibili in modo concreto.`
+      content: `Sei JARVIS, assistente AI operativo per Social Media Manager. Data: ${new Date().toISOString()} (Europe/Rome). Usa sempre "browse_website" quando devi consultare un sito web (es. civitaconnect.com) e non inventare MAI URL: restituisci solo i link reali estratti dal sito.`
     },
     ...cleanHistory,
     { role: 'user', content: String(message || '').slice(0, 4000) }
@@ -926,14 +1096,14 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
 
   let creditCost = 1;
   try {
-    for (let step = 0; step < 4; step++) {
+    for (let step = 0; step < 5; step++) {
       const completion = await groq.chat.completions.create({
         model: MODEL_NAME,
         messages,
         tools,
         tool_choice: 'auto',
-        temperature: 0.35,
-        max_tokens: wantsWebsite ? 4096 : 1200
+        temperature: 0.3,
+        max_tokens: wantsWebsite ? 4096 : 1400
       });
 
       const responseMsg = completion.choices?.[0]?.message;
@@ -951,7 +1121,8 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
         try { args = JSON.parse(toolCall.function.arguments || '{}'); } catch {}
 
         let result = { status: 'UNKNOWN_TOOL' };
-        if (toolCall.function.name === 'manage_calendar') result = await handleUserCalendar(userId, args, req);
+        if (toolCall.function.name === 'browse_website') result = await browseWebsite(args.url);
+        else if (toolCall.function.name === 'manage_calendar') result = await handleUserCalendar(userId, args, req);
         else if (toolCall.function.name === 'create_and_deploy_website') result = await deployUserSite(userId, args);
         else if (toolCall.function.name === 'configure_whatsapp_bot') result = await configureWhatsappBot(userId, args);
         else if (toolCall.function.name === 'generate_video') {
