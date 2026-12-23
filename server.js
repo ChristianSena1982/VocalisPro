@@ -28,6 +28,7 @@ app.use(express.static('public'));
 const supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY);
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
 const MODEL_NAME = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+const FALLBACK_MODEL = process.env.GROQ_FALLBACK_MODEL || 'llama-3.3-70b-versatile';
 const STT_MODEL = process.env.GROQ_STT_MODEL || 'whisper-large-v3-turbo';
 const BASE_URL = (process.env.BASE_URL || '').replace(/\/+$/, '');
 const GRAPH_API_VERSION = process.env.META_GRAPH_VERSION || 'v21.0';
@@ -238,7 +239,7 @@ async function generateAIReply({ platform, systemRules, tone, incomingText, extr
       const messages = [
         {
           role: 'system',
-          content: `${baseSystem}\nSe devi leggere un sito, usa browse_website. Non inventare mai URL: usa solo link restituiti dal tool.`
+          content: `${baseSystem}\nSe devi leggere un sito, usa SOLO browse_website. Non inventare mai URL: usa solo link restituiti dal tool.`
         },
         { role: 'user', content: incomingText }
       ];
@@ -286,19 +287,31 @@ async function generateAIReply({ platform, systemRules, tone, incomingText, extr
     }
   }
 
-  // 2) Fallback garantito (identico al comportamento che funzionava prima)
-  const fallback = await groq.chat.completions.create({
-    model: MODEL_NAME,
-    messages: [
-      { role: 'system', content: baseSystem },
-      { role: 'user', content: incomingText }
-    ],
-    temperature: 0.3
-  });
+  // 2) Fallback con modello che non invoca tool built-in browser.open / browser.search
+  try {
+    const cleanRulesForFallback = String(systemRules || '')
+      .replace(/browse_website/gi, 'consultazione del sito')
+      .replace(/apri(li)? con\s+`?browse_website`?/gi, 'fai riferimento alle pagine del sito');
 
-  const fallbackText = fallback.choices?.[0]?.message?.content?.trim() || '';
-  console.log(`[AI REPLY OK ${platform}] (fallback, len=${fallbackText.length})`);
-  return fallbackText;
+    const fallback = await groq.chat.completions.create({
+      model: FALLBACK_MODEL,
+      messages: [
+        {
+          role: 'system',
+          content: `Sei l'assistente automatico per il canale ${platform}. ${toneInstruction}\n${cleanRulesForFallback}${extraContext ? `\nContesto: ${extraContext}` : ''}\nRispondi SOLO con testo normale. NON hai tool o browser in questo turno e NON devi inventare URL.`
+        },
+        { role: 'user', content: incomingText }
+      ],
+      temperature: 0.3
+    });
+
+    const fallbackText = fallback.choices?.[0]?.message?.content?.trim() || '';
+    console.log(`[AI REPLY OK ${platform}] (fallback, len=${fallbackText.length})`);
+    return fallbackText;
+  } catch (err) {
+    console.error(`[AI FALLBACK ERROR ${platform}]`, err.message);
+    return '';
+  }
 }
 
 async function logMessageSafe(payload) {
