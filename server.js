@@ -36,6 +36,45 @@ const ALLOWED_PLATFORMS = ['whatsapp', 'email', 'instagram', 'facebook', 'tiktok
 // Mappa in memoria delle sessioni WhatsApp QR attive per singolo utente
 const waSessions = new Map();
 
+// Memoria conversazionale in RAM (immediata, no dipendenza da schema DB)
+const threadMemory = new Map();
+const MEMORY_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_MEMORY_TURNS = 16;
+
+function threadKey(userId, platform, sender) {
+  return `${userId}:${platform}:${normalizeSender(platform, sender)}`;
+}
+
+function normalizeSender(platform, sender) {
+  const s = String(sender || '').trim();
+  if (platform === 'whatsapp') {
+    // Rimuove eventuale device suffix tipo :12 prima di @
+    return s.replace(/:\d+@/, '@').toLowerCase();
+  }
+  return s.toLowerCase();
+}
+
+function readMemory(userId, platform, sender) {
+  const key = threadKey(userId, platform, sender);
+  const entry = threadMemory.get(key);
+  if (!entry) return [];
+  if (Date.now() - entry.updatedAt > MEMORY_TTL_MS) {
+    threadMemory.delete(key);
+    return [];
+  }
+  return entry.messages.slice(-MAX_MEMORY_TURNS);
+}
+
+function appendMemory(userId, platform, sender, incoming, reply) {
+  const key = threadKey(userId, platform, sender);
+  const entry = threadMemory.get(key) || { updatedAt: Date.now(), messages: [] };
+  if (incoming) entry.messages.push({ role: 'user', content: String(incoming).slice(0, 1000) });
+  if (reply) entry.messages.push({ role: 'assistant', content: String(reply).slice(0, 1000) });
+  entry.messages = entry.messages.slice(-MAX_MEMORY_TURNS);
+  entry.updatedAt = Date.now();
+  threadMemory.set(key, entry);
+}
+
 // Deduplica eventi Meta (comment_id / mid) con TTL di 10 minuti
 const seenFbEvents = new Map();
 function isDuplicateEvent(key) {
@@ -97,27 +136,30 @@ async function getChannelAndRule(userId, platform) {
 }
 
 async function getConversationHistory(userId, platform, sender, limit = 8) {
-  if (!userId || !platform || !sender) return [];
+  const normSender = normalizeSender(platform, sender);
+  const ramTurns = readMemory(userId, platform, normSender);
+  if (ramTurns.length > 0) {
+    return ramTurns.slice(-(limit * 2));
+  }
+
+  if (!userId || !platform || !normSender) return [];
   try {
-    let query = supabase
+    let { data, error } = await supabase
       .from('message_logs')
       .select('incoming, reply, created_at')
       .eq('user_id', userId)
       .eq('platform', platform)
-      .eq('sender', sender)
+      .eq('sender', normSender)
       .order('created_at', { ascending: false })
       .limit(limit);
 
-    let { data, error } = await query;
-
-    // Fallback se la tabella non ha la colonna created_at
     if (error) {
       const retry = await supabase
         .from('message_logs')
         .select('incoming, reply')
         .eq('user_id', userId)
         .eq('platform', platform)
-        .eq('sender', sender)
+        .eq('sender', normSender)
         .limit(limit);
       data = retry.data;
     }
@@ -130,8 +172,14 @@ async function getConversationHistory(userId, platform, sender, limit = 8) {
       if (row.incoming) turns.push({ role: 'user', content: String(row.incoming).slice(0, 800) });
       if (row.reply) turns.push({ role: 'assistant', content: String(row.reply).slice(0, 800) });
     }
-    return turns;
-  } catch {
+
+    // Popola anche la RAM per i prossimi turni
+    const key = threadKey(userId, platform, normSender);
+    threadMemory.set(key, { updatedAt: Date.now(), messages: turns.slice(-MAX_MEMORY_TURNS) });
+
+    return turns.slice(-(limit * 2));
+  } catch (err) {
+    console.warn('[MEM READ WARN]', err.message);
     return [];
   }
 }
@@ -164,7 +212,7 @@ async function generateAIReply({
       content:
         `Sei l'assistente di Artsoftware2022 su ${platform}. ${toneInstruction}\n` +
         `${styleGuide}\n` +
-        `Mantieni coerenza con la conversazione precedente: se l'utente risponde "sì", "ok", "va bene" o con un dato, collegalo all'ultima domanda fatta.\n` +
+        `Mantieni coerenza con la conversazione precedente: se l'utente risponde "sì", "ok", "va bene" o con un dato, collegalo all'ultima domanda fatta e NON ripetere saluti o presentazioni già fatte.\n` +
         `Regole:\n${systemRules}` +
         (extraContext ? `\nContesto: ${extraContext}` : '')
     },
@@ -183,13 +231,28 @@ async function generateAIReply({
 }
 
 async function logMessageSafe(payload) {
+  const normSender = normalizeSender(payload.platform, payload.sender);
+  appendMemory(payload.user_id, payload.platform, normSender, payload.incoming, payload.reply);
+
   try {
-    await supabase.from('message_logs').insert({
-      created_at: new Date().toISOString(),
-      ...payload
+    const { error } = await supabase.from('message_logs').insert({
+      ...payload,
+      sender: normSender,
+      created_at: new Date().toISOString()
     });
-  } catch {
-    // Ignora se la tabella non esiste ancora o ha schema diverso
+    if (error) {
+      // Fallback senza created_at se la colonna non esiste
+      const { error: err2 } = await supabase.from('message_logs').insert({
+        user_id: payload.user_id,
+        platform: payload.platform,
+        sender: normSender,
+        incoming: payload.incoming,
+        reply: payload.reply
+      });
+      if (err2) console.warn('[LOG INSERT WARN]', err2.message);
+    }
+  } catch (err) {
+    console.warn('[LOG INSERT ERR]', err.message);
   }
 }
 
@@ -986,7 +1049,7 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
     return res.status(402).json({ reply: 'Crediti insufficienti.' });
   }
 
-  let cleanHistory = Array.isArray(history)
+  const clientHistory = Array.isArray(history)
     ? history
         .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
         .slice(-16)
@@ -996,10 +1059,8 @@ app.post('/api/jarvis', requireAuth, async (req, res) => {
         }))
     : [];
 
-  // Se il client non ha inviato history (es. refresh), recupera gli ultimi turni dal log
-  if (cleanHistory.length === 0) {
-    cleanHistory = await getConversationHistory(userId, 'jarvis_web', userId, 8);
-  }
+  const serverHistory = await getConversationHistory(userId, 'jarvis_web', userId, 8);
+  const cleanHistory = clientHistory.length >= serverHistory.length ? clientHistory : serverHistory;
 
   const messages = [
     {
