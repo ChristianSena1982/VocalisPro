@@ -9,8 +9,8 @@
   <style>
     :root {
       --bg: #07090f;
-      --glass: rgba(16, 21, 34, 0.78);
-      --glass-2: rgba(24, 31, 49, 0.84);
+      --glass: rgba(16, 21, 34, 0.80);
+      --glass-2: rgba(24, 31, 49, 0.86);
       --border: rgba(245, 158, 11, 0.25);
       --border-soft: rgba(255, 255, 255, 0.09);
       --text: #f5f7fa;
@@ -39,7 +39,7 @@
 
     input, textarea, select {
       width: 100%; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--border-soft);
-      background: rgba(10, 14, 24, 0.85); color: var(--text); font-size: 14px; outline: none;
+      background: rgba(10, 14, 24, 0.88); color: var(--text); font-size: 14px; outline: none;
     }
     input:focus, textarea:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15); }
     button {
@@ -50,13 +50,14 @@
     button.secondary { background: var(--glass-2); color: var(--text); border: 1px solid var(--border-soft); box-shadow: none; }
     button.small { padding: 7px 11px; font-size: 12px; }
     button.cyan { background: linear-gradient(135deg, #0ea5e9, #38bdf8); color: #041018; }
+    button.green { background: linear-gradient(135deg, #059669, #10b981); color: #022c22; }
     button.danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); box-shadow: none; }
 
     /* APP SHELL */
-    .app-shell { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
+    .app-shell { display: grid; grid-template-columns: 265px 1fr; min-height: 100vh; }
     .sidebar {
-      background: rgba(10, 14, 23, 0.82); backdrop-filter: blur(18px);
-      border-right: 1px solid var(--border-soft); padding: 24px 16px; display: flex; flex-direction: column; gap: 8px;
+      background: rgba(10, 14, 23, 0.84); backdrop-filter: blur(18px);
+      border-right: 1px solid var(--border-soft); padding: 24px 16px; display: flex; flex-direction: column; gap: 6px;
     }
     .nav-btn {
       width: 100%; text-align: left; background: transparent; color: var(--muted); box-shadow: none;
@@ -65,7 +66,7 @@
     .nav-btn.active, .nav-btn:hover { background: rgba(245, 158, 11, 0.14); color: var(--accent); transform: none; }
     .sidebar-footer { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border-soft); font-size: 13px; color: var(--muted); }
 
-    .main { padding: 28px; max-width: 1240px; width: 100%; }
+    .main { padding: 28px; max-width: 1280px; width: 100%; }
     .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 12px; flex-wrap: wrap; }
     .pill {
       display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
@@ -73,9 +74,10 @@
     }
     .pill.ok { color: var(--green); border-color: rgba(16,185,129,.4); background: rgba(16,185,129,.12); }
     .pill.warn { color: var(--accent); border-color: rgba(245,158,11,.4); background: rgba(245,158,11,.12); }
+    .pill.cyan { color: var(--cyan); border-color: rgba(56,189,248,.4); background: rgba(56,189,248,.12); }
 
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
     .card {
       background: var(--glass); backdrop-filter: blur(16px);
       border: 1px solid var(--border-soft); border-radius: 16px; padding: 20px;
@@ -87,12 +89,48 @@
     label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 5px; font-weight: 600; }
 
     .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-    .check-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+    .check-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
     .chip-check {
       display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px;
       background: rgba(10, 14, 24, 0.85); border: 1px solid var(--border-soft); font-size: 13px; cursor: pointer;
     }
     .chip-check input { width: auto; margin: 0; accent-color: var(--accent); }
+
+    .subtabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .subtab-btn {
+      background: rgba(10, 14, 24, 0.8); color: var(--muted); border: 1px solid var(--border-soft);
+      padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: none;
+    }
+    .subtab-btn.active { background: rgba(56, 189, 248, 0.16); color: var(--cyan); border-color: rgba(56, 189, 248, 0.45); }
+
+    .upload-zone {
+      border: 2px dashed rgba(245, 158, 11, 0.35); border-radius: 12px; padding: 18px;
+      text-align: center; background: rgba(10, 14, 24, 0.65); cursor: pointer; transition: border-color .2s;
+      margin-top: 6px;
+    }
+    .upload-zone:hover { border-color: var(--accent); background: rgba(245, 158, 11, 0.06); }
+    .media-preview-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-top: 12px;
+    }
+    .media-thumb {
+      position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--border-soft);
+      background: #05070c; aspect-ratio: 1/1;
+    }
+    .media-thumb img, .media-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .media-thumb .rm-btn {
+      position: absolute; top: 4px; right: 4px; padding: 2px 6px; font-size: 11px;
+      background: rgba(0,0,0,0.75); color: #fff; border-radius: 6px;
+    }
+
+    .canvas-preview-wrap {
+      display: flex; justify-content: center; align-items: center; background: #05070c;
+      border: 1px solid var(--border-soft); border-radius: 12px; padding: 12px; min-height: 260px; margin-top: 10px;
+    }
+    .canvas-preview-wrap canvas { max-width: 100%; max-height: 380px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+
+    .range-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 8px; }
+    .range-item label { display: flex; justify-content: space-between; margin: 4px 0; font-size: 12px; }
+    .range-item input[type=range] { padding: 0; accent-color: var(--accent); background: transparent; border: none; }
 
     .webhook-box {
       margin-top: 10px; padding: 8px 10px; border-radius: 8px;
@@ -110,7 +148,7 @@
       background: rgba(10, 14, 24, 0.75); border: 1px solid var(--border-soft);
       border-radius: 12px; padding: 14px; margin-bottom: 12px;
     }
-    .variant-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .variant-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
     .preview-box {
       padding: 12px; border-radius: 10px; background: rgba(7, 9, 15, 0.75);
       border: 1px dashed rgba(56, 189, 248, 0.35); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap;
@@ -159,7 +197,7 @@
   <div id="auth-view" class="auth-wrap layer">
     <div class="auth-card">
       <div class="brand">⚡ <span>JARVIS</span> 3D SUITE</div>
-      <p class="muted" style="margin-top:6px;">Social Media Manager AI · QR pairing, Content Studio, Broadcast clienti e campagne Ads.</p>
+      <p class="muted" style="margin-top:6px;">Social Media Manager AI · Pubblicazione multi-canale, Laboratorio Creativo Immagini/Video e Broadcast clienti.</p>
       <label for="email">Email</label>
       <input type="email" id="email" placeholder="nome@azienda.it" />
       <label for="password">Password</label>
@@ -178,10 +216,11 @@
       <div class="brand" style="padding: 4px 10px 16px;">⚡ <span>JARVIS</span> 3D</div>
       <button class="nav-btn active" onclick="showTab('dashboard', this)">📊 Dashboard</button>
       <button class="nav-btn" onclick="showTab('channels', this)">📱 Canali & QR Code</button>
-      <button class="nav-btn" onclick="showTab('studio', this)">✨ Content Studio</button>
+      <button class="nav-btn" onclick="showTab('studio', this)">🚀 Pubblica & Ottimizza</button>
+      <button class="nav-btn" onclick="showTab('creative', this)">🎨 Media & Video Lab</button>
       <button class="nav-btn" onclick="showTab('broadcast', this)">📨 Broadcast Clienti</button>
       <button class="nav-btn" onclick="showTab('rules', this)">🤖 Regole Auto-Reply</button>
-      <button class="nav-btn" onclick="showTab('ads', this)">🚀 Ads & Crescita</button>
+      <button class="nav-btn" onclick="showTab('ads', this)">📈 Ads & Crescita</button>
       <button class="nav-btn" onclick="showTab('assistant', this)">💬 Assistente AI</button>
 
       <div class="sidebar-footer">
@@ -194,7 +233,7 @@
       <div class="topbar">
         <div>
           <h2 style="margin:0;">Social Media Manager Control Center</h2>
-          <div class="muted">Auto-reply multi-canale, ottimizzazione contenuti e invio mirato ai clienti del gestionale</div>
+          <div class="muted">Crea immagini/video con testo temporizzato, ottimizza per ogni social e pubblica in automatico</div>
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <span class="pill ok" id="credits-badge">Crediti: --</span>
@@ -216,9 +255,9 @@
             <div class="muted">Auto-reply per piattaforma</div>
           </div>
           <div class="card">
-            <div class="muted">Campagne Ads</div>
-            <div class="kpi-value" id="kpi-ads">0</div>
-            <div class="muted">Bozze pronte al lancio</div>
+            <div class="muted">Post in Coda</div>
+            <div class="kpi-value" id="kpi-posts">0</div>
+            <div class="muted">Programmati o in bozza</div>
           </div>
         </div>
 
@@ -231,8 +270,9 @@
             <h3 style="margin-top:0;">Azioni rapide</h3>
             <div style="display:flex; flex-direction:column; gap:10px;">
               <button class="cyan" onclick="openWhatsAppQR()">📷 Collega WhatsApp con QR Code Reale</button>
-              <button onclick="showTab('studio')">✨ Ottimizza un post per i social</button>
-              <button class="secondary" onclick="showTab('broadcast')">📨 Prepara invio ai clienti</button>
+              <button onclick="showTab('creative')">🎨 Crea Video / Migliora Immagini</button>
+              <button class="secondary" onclick="showTab('studio')">🚀 Pubblica & Ottimizza un Post</button>
+              <button class="secondary" onclick="showTab('broadcast')">📨 Invia messaggio ai clienti</button>
             </div>
           </div>
         </div>
@@ -249,13 +289,17 @@
         <div class="grid-2" id="channels-grid"></div>
       </section>
 
-      <!-- CONTENT STUDIO (NUOVO) -->
+      <!-- PUBBLICA & OTTIMIZZA (EX CONTENT STUDIO) -->
       <section id="tab-studio" class="hidden">
         <div class="grid-2">
           <div class="card">
-            <h3 style="margin-top:0;">✨ Crea e ottimizza contenuti</h3>
-            <label>Idea o testo base del post</label>
-            <textarea id="studio-content" rows="5" placeholder="Es: Questo weekend promo -20% su tutti i trattamenti viso! Posti limitati, scriveteci in DM o WhatsApp per prenotare."></textarea>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <h3 style="margin:0;">🚀 Pubblica & Ottimizza Post</h3>
+              <button class="cyan small" type="button" onclick="showTab('creative')">🎨 Apri Media & Video Lab</button>
+            </div>
+
+            <label>Testo o idea base del post</label>
+            <textarea id="studio-content" rows="4" placeholder="Es: Promo weekend -20% su tutti i trattamenti viso! Posti limitati, scriveteci in DM o WhatsApp per prenotare."></textarea>
 
             <label>Obiettivo</label>
             <select id="studio-goal">
@@ -265,10 +309,15 @@
               <option value="authority">Branding / Autorevolezza</option>
             </select>
 
-            <label>Link media (immagine o video, opzionale)</label>
-            <input id="studio-media" placeholder="https://.../foto-promo.jpg" />
+            <label>Media da allegare (carica file dal dispositivo oppure incolla un URL)</label>
+            <div class="upload-zone" onclick="document.getElementById('studio-file-input').click()">
+              📁 Clicca qui per caricare foto o video dal PC/telefono
+              <input id="studio-file-input" type="file" accept="image/*,video/*" class="hidden" onchange="handleStudioFileUpload(event)" />
+            </div>
+            <input id="studio-media-url" placeholder="Oppure incolla link pubblico: https://.../media.jpg" style="margin-top:8px;" oninput="renderStudioMediaPreview()" />
+            <div id="studio-media-preview" class="hidden" style="margin-top:10px;"></div>
 
-            <label>Canali target</label>
+            <label>Canali collegati su cui pubblicare</label>
             <div class="check-row" id="studio-platforms">
               <label class="chip-check"><input type="checkbox" value="instagram" checked /> Instagram</label>
               <label class="chip-check"><input type="checkbox" value="facebook" checked /> Facebook</label>
@@ -277,28 +326,188 @@
               <label class="chip-check"><input type="checkbox" value="whatsapp" /> WhatsApp</label>
             </div>
 
-            <label>Data e ora pubblicazione programmata (opzionale)</label>
+            <label>Programmazione (lascia vuoto per pubblicare subito)</label>
             <input id="studio-schedule" type="datetime-local" />
 
             <div class="btn-row">
-              <button onclick="optimizePost()">✨ Ottimizza con AI</button>
-              <button class="secondary" onclick="saveStudioDraft()">💾 Salva in coda</button>
+              <button onclick="optimizePost()">✨ Ottimizza per ogni social</button>
+              <button class="green" onclick="publishOrSchedulePost()">🚀 Pubblica / Programma</button>
+              <button class="secondary" onclick="saveStudioDraft()">💾 Salva bozza</button>
             </div>
             <div id="studio-status" class="muted" style="margin-top:8px;"></div>
           </div>
 
           <div class="card">
-            <h3 style="margin-top:0;">Anteprima varianti per canale</h3>
+            <h3 style="margin-top:0;">Anteprima varianti ottimizzate</h3>
             <div id="studio-variants" class="muted">
-              Scrivi un'idea base e clicca <b>Ottimizza con AI</b> per vedere le versioni adattate a ogni social.
+              Scrivi un'idea base e clicca <b>Ottimizza per ogni social</b> per generare testi, hashtag e orario migliore per ciascuna piattaforma.
             </div>
-            <h4 style="margin:18px 0 8px;">Coda post salvati (locale / test)</h4>
+            <h4 style="margin:18px 0 8px;">Coda di pubblicazione</h4>
             <div id="studio-queue" class="muted">Nessun post in coda.</div>
           </div>
         </div>
       </section>
 
-      <!-- BROADCAST CLIENTI (NUOVO) -->
+      <!-- MEDIA & VIDEO LAB (NUOVO!) -->
+      <section id="tab-creative" class="hidden">
+        <div class="card" style="margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3 style="margin:0;">🎨 Media & Video Lab</h3>
+              <div class="muted">Migliora le tue foto, genera nuove immagini AI oppure trasforma più immagini in un video Reel/TikTok con testo già calibrato sui secondi scelti.</div>
+            </div>
+            <button class="secondary small" onclick="window.open('https://www.canva.com/', '_blank')">↗ Apri Canva</button>
+          </div>
+          <div class="subtabs" style="margin-top:14px; margin-bottom:0;">
+            <button class="subtab-btn active" onclick="showCreativeSubtab('video', this)">🎬 Crea Video da Immagini</button>
+            <button class="subtab-btn" onclick="showCreativeSubtab('enhance', this)">✨ Migliora Foto</button>
+            <button class="subtab-btn" onclick="showCreativeSubtab('generate', this)">🤖 Genera Immagine AI</button>
+          </div>
+        </div>
+
+        <!-- SUBTAB 1: CREA VIDEO DA IMMAGINI CON TESTO TEMPORIZZATO -->
+        <div id="creative-video" class="grid-2">
+          <div class="card">
+            <h4 style="margin-top:0;">1. Immagini & Durata Video</h4>
+            <div class="upload-zone" onclick="document.getElementById('vid-images-input').click()">
+              🖼️ Carica 2 o più immagini (JPG / PNG / WEBP)
+              <input id="vid-images-input" type="file" accept="image/*" multiple class="hidden" onchange="handleVideoImagesUpload(event)" />
+            </div>
+            <div id="vid-thumbs" class="media-preview-grid"></div>
+
+            <div class="grid-2" style="gap:10px; margin-top:8px;">
+              <div>
+                <label>Durata totale (secondi)</label>
+                <select id="vid-duration" onchange="optimizeVideoScript()">
+                  <option value="10">10 secondi (Storia / Teaser)</option>
+                  <option value="15" selected>15 secondi (Reel / TikTok veloce)</option>
+                  <option value="30">30 secondi (Promo completa)</option>
+                  <option value="45">45 secondi (Storytelling)</option>
+                </select>
+              </div>
+              <div>
+                <label>Formato</label>
+                <select id="vid-aspect" onchange="updateVideoCanvasSize()">
+                  <option value="9:16" selected>9:16 Verticale (Reel / TikTok / Shorts)</option>
+                  <option value="1:1">1:1 Quadrato (Feed IG / FB)</option>
+                  <option value="16:9">16:9 Orizzontale (YouTube / LinkedIn)</option>
+                </select>
+              </div>
+            </div>
+
+            <label>Tema o promo per il testo sul video</label>
+            <textarea id="vid-topic" rows="3" placeholder="Es: Promo weekend centro estetico: -20% su pulizia viso e massaggio rilassante. Solo sabato e domenica!"></textarea>
+
+            <div class="btn-row">
+              <button class="cyan" onclick="optimizeVideoScript()">✨ Genera testo per i secondi scelti</button>
+            </div>
+
+            <label>Testo ottimizzato a schermate (una riga per slide)</label>
+            <textarea id="vid-script" rows="4" placeholder="Riga 1 (Hook 0-3s)...&#10;Riga 2 (Valore)...&#10;Riga 3 (CTA finale)..."></textarea>
+
+            <div class="btn-row">
+              <button onclick="renderSlideshowVideo()">🎬 Crea & Scarica Video (.webm)</button>
+              <button class="green" onclick="sendGeneratedVideoToStudio()">➡️ Invia a Pubblica & Ottimizza</button>
+            </div>
+            <div id="vid-status" class="muted" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="card">
+            <h4 style="margin-top:0;">Anteprima Video Live</h4>
+            <div class="canvas-preview-wrap">
+              <canvas id="vid-canvas" width="540" height="960"></canvas>
+            </div>
+            <video id="vid-output-player" controls class="hidden" style="width:100%; max-height:360px; margin-top:12px; border-radius:10px; background:#000;"></video>
+            <div id="vid-download-wrap" class="btn-row hidden">
+              <a id="vid-download-link" download="jarvis-reel.webm" style="text-decoration:none;">
+                <button class="cyan small">⬇️ Scarica il Video</button>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBTAB 2: MIGLIORA IMMAGINE -->
+        <div id="creative-enhance" class="grid-2 hidden">
+          <div class="card">
+            <h4 style="margin-top:0;">Migliora una foto in un click</h4>
+            <div class="upload-zone" onclick="document.getElementById('enh-input').click()">
+              📷 Carica la foto da migliorare
+              <input id="enh-input" type="file" accept="image/*" class="hidden" onchange="loadEnhanceImage(event)" />
+            </div>
+
+            <div class="btn-row">
+              <button class="cyan small" onclick="applyEnhancePreset('auto')">✨ Auto-Luminosità</button>
+              <button class="secondary small" onclick="applyEnhancePreset('vivid')">🌈 Colori Vividi</button>
+              <button class="secondary small" onclick="applyEnhancePreset('cinema')">🎬 Cinema</button>
+              <button class="secondary small" onclick="applyEnhancePreset('bw')">⚫ B&N</button>
+              <button class="secondary small" onclick="applyEnhancePreset('reset')">Reset</button>
+            </div>
+
+            <div class="range-grid">
+              <div class="range-item">
+                <label>Luminosità <span id="val-bright">100%</span></label>
+                <input type="range" id="enh-bright" min="50" max="160" value="100" oninput="drawEnhancedImage()" />
+              </div>
+              <div class="range-item">
+                <label>Contrasto <span id="val-contrast">100%</span></label>
+                <input type="range" id="enh-contrast" min="50" max="180" value="100" oninput="drawEnhancedImage()" />
+              </div>
+              <div class="range-item">
+                <label>Saturazione <span id="val-sat">100%</span></label>
+                <input type="range" id="enh-sat" min="0" max="200" value="100" oninput="drawEnhancedImage()" />
+              </div>
+              <div class="range-item">
+                <label>Nitidezza / Calore <span id="val-warm">0</span></label>
+                <input type="range" id="enh-warm" min="0" max="50" value="0" oninput="drawEnhancedImage()" />
+              </div>
+            </div>
+
+            <label>Testo sovrapposto (opzionale)</label>
+            <input id="enh-overlay" placeholder="Es: PROMO -20% SOLO OGGI" oninput="drawEnhancedImage()" />
+
+            <div class="btn-row">
+              <button onclick="downloadEnhancedImage()">⬇️ Scarica PNG</button>
+              <button class="green" onclick="sendEnhancedToStudio()">➡️ Invia a Pubblica & Ottimizza</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h4 style="margin-top:0;">Anteprima Foto</h4>
+            <div class="canvas-preview-wrap">
+              <canvas id="enh-canvas" width="600" height="600"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBTAB 3: GENERA IMMAGINE AI -->
+        <div id="creative-generate" class="grid-2 hidden">
+          <div class="card">
+            <h4 style="margin-top:0;">Genera immagine da testo (AI)</h4>
+            <label>Descrivi l'immagine che vuoi creare</label>
+            <textarea id="gen-prompt" rows="4" placeholder="Es: Foto professionale di una crema viso biologica su marmo bianco con luce naturale calda, stile lusso minimalista, ultra dettagliata"></textarea>
+            <label>Formato</label>
+            <select id="gen-size">
+              <option value="1024x1024">1:1 Quadrato (Instagram / Facebook)</option>
+              <option value="1080x1350">4:5 Verticale Feed (Instagram)</option>
+              <option value="720x1280">9:16 Verticale (Storia / Reel)</option>
+            </select>
+            <div class="btn-row">
+              <button onclick="generateAIImage()">🤖 Genera Immagine</button>
+              <button class="green hidden" id="gen-send-btn" onclick="sendGeneratedImageToStudio()">➡️ Invia a Pubblica & Ottimizza</button>
+            </div>
+            <div id="gen-status" class="muted" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="card">
+            <h4 style="margin-top:0;">Risultato generato</h4>
+            <div class="canvas-preview-wrap" id="gen-preview-wrap">
+              <span class="muted">L'immagine generata apparirà qui.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BROADCAST CLIENTI -->
       <section id="tab-broadcast" class="hidden">
         <div class="grid-2">
           <div class="card">
@@ -558,6 +767,14 @@
     let state = { channels: [], rules: [], ads: [] };
     let lastOptimizedVariants = {};
     let studioQueue = [];
+    let studioUploadedMediaDataUrl = null;
+    let studioUploadedMediaType = null;
+
+    // Creative lab state
+    let vidImages = []; // { img: HTMLImageElement, src: string }
+    let lastGeneratedVideoUrl = null;
+    let enhImg = null;
+    let lastGeneratedAiImageUrl = null;
 
     async function init() {
       try {
@@ -566,7 +783,7 @@
         const { data: { session } } = await sb.auth.getSession();
         if (session) onAuthenticated(session);
       } catch (e) {
-        console.warn('Modalità preview locale (backend non raggiungibile).');
+        console.warn('Modalità preview locale.');
       }
     }
 
@@ -600,10 +817,18 @@
     }
 
     function showTab(tab, btn) {
-      ['dashboard','channels','studio','broadcast','rules','ads','assistant'].forEach(t => {
+      ['dashboard','channels','studio','creative','broadcast','rules','ads','assistant'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+    }
+
+    function showCreativeSubtab(sub, btn) {
+      ['video', 'enhance', 'generate'].forEach(s => {
+        document.getElementById('creative-' + s).classList.toggle('hidden', s !== sub);
+      });
+      document.querySelectorAll('#tab-creative .subtab-btn').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
     }
 
@@ -629,7 +854,7 @@
     function renderDashboard() {
       document.getElementById('kpi-channels').textContent = state.channels.filter(c => c.active).length;
       document.getElementById('kpi-rules').textContent = state.rules.length;
-      document.getElementById('kpi-ads').textContent = state.ads.length;
+      document.getElementById('kpi-posts').textContent = studioQueue.length;
       const list = document.getElementById('dashboard-channels-list');
       if (!state.channels.length) {
         list.innerHTML = 'Nessun canale attivo. Usa <strong>Collega WhatsApp con QR Code Reale</strong> per iniziare.';
@@ -693,16 +918,12 @@
       }).join('');
     }
 
-    function toggleAdv(platform) {
-      document.getElementById(`adv-${platform}`)?.classList.toggle('hidden');
-    }
-
+    function toggleAdv(platform) { document.getElementById(`adv-${platform}`)?.classList.toggle('hidden'); }
     function syncHost(platform) {
       const preset = document.getElementById(`email-preset-${platform}`)?.value || '';
       const hostEl = document.getElementById(`host-${platform}`);
       if (hostEl && preset !== 'custom') hostEl.value = EMAIL_PRESETS[preset] || '';
     }
-
     function copyWebhook(url, statusId) {
       navigator.clipboard?.writeText(url);
       const el = document.getElementById(statusId);
@@ -749,10 +970,39 @@
     }
 
     // =====================================
-    // CONTENT STUDIO
+    // PUBBLICA & OTTIMIZZA
     // =====================================
     function getSelectedStudioPlatforms() {
       return Array.from(document.querySelectorAll('#studio-platforms input:checked')).map(el => el.value);
+    }
+
+    function handleStudioFileUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      studioUploadedMediaType = file.type.startsWith('video') ? 'video' : 'image';
+      const reader = new FileReader();
+      reader.onload = () => {
+        studioUploadedMediaDataUrl = reader.result;
+        document.getElementById('studio-media-url').value = '';
+        renderStudioMediaPreview();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderStudioMediaPreview() {
+      const box = document.getElementById('studio-media-preview');
+      const url = document.getElementById('studio-media-url').value.trim();
+      const src = url || studioUploadedMediaDataUrl;
+      if (!src) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const isVideo = (url && /\.(mp4|webm|mov)(\?|$)/i.test(url)) || (!url && studioUploadedMediaType === 'video');
+      box.classList.remove('hidden');
+      box.innerHTML = isVideo
+        ? `<video src="${src}" controls style="width:100%; max-height:220px; border-radius:10px; background:#000;"></video>`
+        : `<img src="${src}" style="max-width:100%; max-height:220px; border-radius:10px; display:block;" />`;
     }
 
     function buildLocalVariant(platform, base, goal) {
@@ -763,39 +1013,20 @@
         authority: 'Salva questo post per averlo sempre a portata di mano.'
       };
       const cta = ctaMap[goal] || ctaMap.engagement;
-      if (platform === 'instagram') {
-        return {
-          text: `✨ ${base}\n\n${cta}`,
-          hashtags: ['#socialmediamarketing', '#promo', '#novità', '#businessitalia'],
-          best_time_hint: '18:30 – 20:30'
-        };
-      }
-      if (platform === 'facebook') {
-        return {
-          text: `${base}\n\n${cta}`,
-          hashtags: ['#offerta', '#clienti'],
-          best_time_hint: '12:30 – 14:00'
-        };
-      }
-      if (platform === 'linkedin') {
-        return {
-          text: `Un aggiornamento importante per il nostro pubblico:\n\n${base}\n\n${cta}`,
-          hashtags: ['#business', '#innovazione', '#strategia'],
-          best_time_hint: '08:30 – 10:00'
-        };
-      }
-      if (platform === 'tiktok') {
-        return {
-          text: `[Hook 3s] Non perdertelo! ${base} — ${cta}`,
-          hashtags: ['#perte', '#italia', '#consigli'],
-          best_time_hint: '19:00 – 21:30'
-        };
-      }
-      return {
-        text: `Ciao! ${base}\n${cta}`,
-        hashtags: [],
-        best_time_hint: '10:00 – 12:00'
-      };
+      if (platform === 'instagram') return { text: `✨ ${base}
+
+${cta}`, hashtags: ['#socialmediamarketing', '#promo', '#novità'], best_time_hint: '18:30 – 20:30' };
+      if (platform === 'facebook') return { text: `${base}
+
+${cta}`, hashtags: ['#offerta', '#clienti'], best_time_hint: '12:30 – 14:00' };
+      if (platform === 'linkedin') return { text: `Un aggiornamento importante per il nostro pubblico:
+
+${base}
+
+${cta}`, hashtags: ['#business', '#innovazione', '#strategia'], best_time_hint: '08:30 – 10:00' };
+      if (platform === 'tiktok') return { text: `[Hook 3s] Non perdertelo! ${base} — ${cta}`, hashtags: ['#perte', '#italia', '#consigli'], best_time_hint: '19:00 – 21:30' };
+      return { text: `Ciao! ${base}
+${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
     }
 
     async function optimizePost() {
@@ -824,19 +1055,15 @@
         const variants = {};
         platforms.forEach(p => { variants[p] = buildLocalVariant(p, content, goal); });
         lastOptimizedVariants = variants;
-        status.textContent = 'Anteprima generata in locale (aggiungi /api/smm/posts/optimize su server.js per Groq live).';
+        status.textContent = 'Varianti generate in locale (collega /api/smm/posts/optimize per Groq live).';
       }
-
       renderStudioVariants();
     }
 
     function renderStudioVariants() {
       const box = document.getElementById('studio-variants');
       const keys = Object.keys(lastOptimizedVariants);
-      if (!keys.length) {
-        box.textContent = 'Nessuna variante generata.';
-        return;
-      }
+      if (!keys.length) { box.textContent = 'Nessuna variante generata.'; return; }
       box.innerHTML = keys.map(p => {
         const v = lastOptimizedVariants[p];
         const tags = Array.isArray(v.hashtags) && v.hashtags.length ? v.hashtags.join(' ') : '';
@@ -844,7 +1071,7 @@
           <div class="variant-card">
             <div class="variant-head">
               <strong>${p.toUpperCase()}</strong>
-              <span class="pill">Orario: ${v.best_time_hint || 'libero'}</span>
+              <span class="pill cyan">Orario: ${v.best_time_hint || 'libero'}</span>
             </div>
             <textarea rows="3" oninput="lastOptimizedVariants['${p}'].text = this.value">${v.text || ''}</textarea>
             ${tags ? `<div class="muted" style="margin-top:6px;">${tags}</div>` : ''}
@@ -853,7 +1080,7 @@
       }).join('');
     }
 
-    function saveStudioDraft() {
+    async function publishOrSchedulePost() {
       const content = document.getElementById('studio-content').value.trim();
       const platforms = getSelectedStudioPlatforms();
       const schedule = document.getElementById('studio-schedule').value;
@@ -862,29 +1089,414 @@
         status.textContent = 'Scrivi il contenuto e seleziona almeno un canale.';
         return;
       }
+      const media = document.getElementById('studio-media-url').value.trim() || studioUploadedMediaDataUrl || '';
+      const payload = {
+        content,
+        platforms,
+        media_url: media.startsWith('http') ? media : '',
+        scheduled_at: schedule || null,
+        variants: Object.keys(lastOptimizedVariants).length ? lastOptimizedVariants : null
+      };
+
+      try {
+        const res = await fetch('/api/smm/posts/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('offline');
+        status.textContent = schedule ? 'Post programmato sul server!' : 'Post inviato in pubblicazione!';
+      } catch {
+        status.textContent = schedule ? 'Aggiunto in coda locale (programmato).' : 'Aggiunto in coda locale (pronto per invio API).';
+      }
+
       studioQueue.unshift({
         content,
         platforms,
-        schedule: schedule || 'Bozza (non programmata)',
-        variants: JSON.parse(JSON.stringify(lastOptimizedVariants))
+        schedule: schedule ? `Programmato: ${schedule.replace('T', ' ')}` : 'Pubblicazione immediata',
+        hasMedia: Boolean(media)
       });
       renderStudioQueue();
-      status.textContent = 'Salvato in coda di test.';
+      document.getElementById('kpi-posts').textContent = studioQueue.length;
+    }
+
+    function saveStudioDraft() {
+      const content = document.getElementById('studio-content').value.trim();
+      const platforms = getSelectedStudioPlatforms();
+      const status = document.getElementById('studio-status');
+      if (!content || !platforms.length) { status.textContent = 'Scrivi il contenuto e seleziona almeno un canale.'; return; }
+      studioQueue.unshift({ content, platforms, schedule: 'Bozza salvata', hasMedia: Boolean(document.getElementById('studio-media-url').value || studioUploadedMediaDataUrl) });
+      renderStudioQueue();
+      document.getElementById('kpi-posts').textContent = studioQueue.length;
+      status.textContent = 'Bozza salvata in coda.';
     }
 
     function renderStudioQueue() {
       const el = document.getElementById('studio-queue');
-      if (!studioQueue.length) {
-        el.textContent = 'Nessun post in coda.';
-        return;
-      }
+      if (!studioQueue.length) { el.textContent = 'Nessun post in coda.'; return; }
       el.innerHTML = studioQueue.map(item => `
         <div class="variant-card">
-          <strong>${item.platforms.map(p => p.toUpperCase()).join(' · ')}</strong>
+          <div class="variant-head">
+            <strong>${item.platforms.map(p => p.toUpperCase()).join(' · ')}</strong>
+            <span class="pill ${item.hasMedia ? 'ok' : ''}">${item.hasMedia ? '📎 Con media' : 'Solo testo'}</span>
+          </div>
           <div class="muted" style="margin:4px 0;">${item.schedule}</div>
           <div style="font-size:13px;">${item.content.slice(0, 140)}${item.content.length > 140 ? '...' : ''}</div>
         </div>
       `).join('');
+    }
+
+    // =====================================
+    // MEDIA & VIDEO LAB — VIDEO DA IMMAGINI
+    // =====================================
+    function updateVideoCanvasSize() {
+      const canvas = document.getElementById('vid-canvas');
+      const aspect = document.getElementById('vid-aspect').value;
+      if (aspect === '9:16') { canvas.width = 540; canvas.height = 960; }
+      else if (aspect === '1:1') { canvas.width = 720; canvas.height = 720; }
+      else { canvas.width = 960; canvas.height = 540; }
+      drawPreviewFrame(0, 'Anteprima Video');
+    }
+
+    function handleVideoImagesUpload(e) {
+      const files = Array.from(e.target.files || []);
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            vidImages.push({ img, src: reader.result });
+            renderVidThumbs();
+            drawPreviewFrame(0, getScriptLines()[0] || 'Anteprima Slide 1');
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderVidThumbs() {
+      document.getElementById('vid-thumbs').innerHTML = vidImages.map((item, idx) => `
+        <div class="media-thumb">
+          <img src="${item.src}" alt="slide ${idx + 1}" />
+          <button class="rm-btn" type="button" onclick="removeVidImage(${idx})">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function removeVidImage(idx) {
+      vidImages.splice(idx, 1);
+      renderVidThumbs();
+      if (vidImages.length) drawPreviewFrame(0, getScriptLines()[0] || '');
+    }
+
+    function getScriptLines() {
+      return document.getElementById('vid-script').value.split('
+').map(s => s.trim()).filter(Boolean);
+    }
+
+    function optimizeVideoScript() {
+      const duration = Number(document.getElementById('vid-duration').value || 15);
+      const topic = document.getElementById('vid-topic').value.trim() || 'La nostra nuova offerta speciale';
+      const slidesCount = duration <= 10 ? 3 : duration <= 15 ? 4 : duration <= 30 ? 5 : 6;
+      const perSlide = Math.round(duration / slidesCount);
+
+      const cleanTopic = topic.replace(/\s+/g, ' ').slice(0, 75);
+      const lines = [];
+      lines.push(`🔥 FERMATI ${perSlide}s: ${cleanTopic}`);
+      lines.push(`✨ Qualità garantita e risultato visibile da subito`);
+      if (slidesCount >= 4) lines.push(`⏳ Posti limitati per questa settimana`);
+      if (slidesCount >= 5) lines.push(`💬 Scrivici "INFO" in privato per tutti i dettagli`);
+      if (slidesCount >= 6) lines.push(`⭐ Chi l'ha provato non torna più indietro`);
+      lines.push(`👉 Prenota ora in DM o su WhatsApp!`);
+
+      document.getElementById('vid-script').value = lines.slice(0, slidesCount).join('
+');
+      document.getElementById('vid-status').textContent = `Testo calibrato per ${duration}s (${slidesCount} schermate da ~${perSlide}s l'una).`;
+      drawPreviewFrame(0, lines[0]);
+    }
+
+    function drawCoverImage(ctx, img, w, h, zoom = 1) {
+      const iw = img.width, ih = img.height;
+      const scale = Math.max(w / iw, h / ih) * zoom;
+      const nw = iw * scale, nh = ih * scale;
+      ctx.drawImage(img, (w - nw) / 2, (h - nh) / 2, nw, nh);
+    }
+
+    function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(' ');
+      let line = '';
+      const lines = [];
+      for (let i = 0; i < words.length; i++) {
+        const test = line + words[i] + ' ';
+        if (ctx.measureText(test).width > maxWidth && i > 0) {
+          lines.push(line.trim());
+          line = words[i] + ' ';
+        } else {
+          line = test;
+        }
+      }
+      lines.push(line.trim());
+      const totalH = lines.length * lineHeight;
+      let startY = y - totalH / 2 + lineHeight / 2;
+      lines.forEach(l => {
+        ctx.fillText(l, x, startY);
+        startY += lineHeight;
+      });
+    }
+
+    function drawPreviewFrame(imgIndex, captionText, zoom = 1) {
+      const canvas = document.getElementById('vid-canvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = '#07090f';
+      ctx.fillRect(0, 0, w, h);
+
+      if (vidImages[imgIndex]) {
+        drawCoverImage(ctx, vidImages[imgIndex].img, w, h, zoom);
+      } else {
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, '#111827');
+        g.addColorStop(1, '#1e293b');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      if (captionText) {
+        const grad = ctx.createLinearGradient(0, h * 0.55, 0, h);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, 'rgba(0,0,0,0.82)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, h * 0.55, w, h * 0.45);
+
+        ctx.font = `bold ${Math.round(w * 0.062)}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = '#fbbf24';
+        drawWrappedText(ctx, captionText, w / 2, h * 0.80, w * 0.84, Math.round(w * 0.078));
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    async function renderSlideshowVideo() {
+      const status = document.getElementById('vid-status');
+      if (vidImages.length === 0) {
+        status.textContent = 'Carica almeno 1-2 immagini prima di generare il video.';
+        return;
+      }
+      if (typeof MediaRecorder === 'undefined') {
+        status.textContent = 'Il tuo browser non supporta MediaRecorder.';
+        return;
+      }
+
+      const canvas = document.getElementById('vid-canvas');
+      const durationSec = Number(document.getElementById('vid-duration').value || 15);
+      const lines = getScriptLines();
+      const fps = 30;
+      const totalFrames = durationSec * fps;
+      const slideCount = Math.max(vidImages.length, lines.length || 1);
+      const framesPerSlide = totalFrames / slideCount;
+
+      status.textContent = `Rendering video (${durationSec}s) in corso...`;
+      const stream = canvas.captureStream(fps);
+      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
+      const chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        lastGeneratedVideoUrl = URL.createObjectURL(blob);
+        const player = document.getElementById('vid-output-player');
+        player.src = lastGeneratedVideoUrl;
+        player.classList.remove('hidden');
+        document.getElementById('vid-download-link').href = lastGeneratedVideoUrl;
+        document.getElementById('vid-download-wrap').classList.remove('hidden');
+        status.textContent = `Video pronto! Durata: ${durationSec}s.`;
+      };
+
+      recorder.start();
+      let frame = 0;
+      const timer = setInterval(() => {
+        if (frame >= totalFrames) {
+          clearInterval(timer);
+          recorder.stop();
+          return;
+        }
+        const slideIdx = Math.min(slideCount - 1, Math.floor(frame / framesPerSlide));
+        const localProgress = (frame % framesPerSlide) / framesPerSlide;
+        const zoom = 1 + localProgress * 0.08;
+        const imgIdx = slideIdx % vidImages.length;
+        const caption = lines[slideIdx] || lines[lines.length - 1] || '';
+        drawPreviewFrame(imgIdx, caption, zoom);
+        frame++;
+      }, 1000 / fps);
+    }
+
+    function sendGeneratedVideoToStudio() {
+      if (!lastGeneratedVideoUrl) {
+        document.getElementById('vid-status').textContent = 'Prima clicca "Crea & Scarica Video".';
+        return;
+      }
+      studioUploadedMediaDataUrl = lastGeneratedVideoUrl;
+      studioUploadedMediaType = 'video';
+      document.getElementById('studio-media-url').value = '';
+      if (!document.getElementById('studio-content').value.trim()) {
+        document.getElementById('studio-content').value = document.getElementById('vid-topic').value.trim() || getScriptLines().join(' ');
+      }
+      renderStudioMediaPreview();
+      showTab('studio');
+      document.getElementById('studio-status').textContent = 'Video importato dal Media & Video Lab!';
+    }
+
+    // =====================================
+    // MEDIA & VIDEO LAB — MIGLIORA FOTO
+    // =====================================
+    function loadEnhanceImage(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          enhImg = img;
+          drawEnhancedImage();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function applyEnhancePreset(preset) {
+      const b = document.getElementById('enh-bright');
+      const c = document.getElementById('enh-contrast');
+      const s = document.getElementById('enh-sat');
+      const w = document.getElementById('enh-warm');
+      if (preset === 'auto') { b.value = 112; c.value = 115; s.value = 118; w.value = 5; }
+      else if (preset === 'vivid') { b.value = 106; c.value = 122; s.value = 148; w.value = 8; }
+      else if (preset === 'cinema') { b.value = 98; c.value = 132; s.value = 90; w.value = 18; }
+      else if (preset === 'bw') { b.value = 105; c.value = 130; s.value = 0; w.value = 0; }
+      else { b.value = 100; c.value = 100; s.value = 100; w.value = 0; }
+      drawEnhancedImage();
+    }
+
+    function drawEnhancedImage() {
+      const canvas = document.getElementById('enh-canvas');
+      const ctx = canvas.getContext('2d');
+      const bright = document.getElementById('enh-bright').value;
+      const contrast = document.getElementById('enh-contrast').value;
+      const sat = document.getElementById('enh-sat').value;
+      const warm = document.getElementById('enh-warm').value;
+      const overlay = document.getElementById('enh-overlay').value.trim();
+
+      document.getElementById('val-bright').textContent = bright + '%';
+      document.getElementById('val-contrast').textContent = contrast + '%';
+      document.getElementById('val-sat').textContent = sat + '%';
+      document.getElementById('val-warm').textContent = warm;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!enhImg) {
+        ctx.fillStyle = '#0a0e18';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '18px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Carica una foto per iniziare', canvas.width / 2, canvas.height / 2);
+        return;
+      }
+
+      const maxDim = 900;
+      const ratio = Math.min(maxDim / enhImg.width, maxDim / enhImg.height, 1);
+      canvas.width = Math.round(enhImg.width * ratio);
+      canvas.height = Math.round(enhImg.height * ratio);
+
+      ctx.filter = `brightness(${bright}%) contrast(${contrast}%) saturate(${sat}%) sepia(${warm}%)`;
+      ctx.drawImage(enhImg, 0, 0, canvas.width, canvas.height);
+      ctx.filter = 'none';
+
+      if (overlay) {
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(0, canvas.height - 90, canvas.width, 90);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = `bold ${Math.max(22, Math.round(canvas.width * 0.052))}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(overlay, canvas.width / 2, canvas.height - 45);
+      }
+    }
+
+    function downloadEnhancedImage() {
+      if (!enhImg) return;
+      const a = document.createElement('a');
+      a.download = 'foto-ottimizzata.png';
+      a.href = document.getElementById('enh-canvas').toDataURL('image/png');
+      a.click();
+    }
+
+    function sendEnhancedToStudio() {
+      if (!enhImg) return;
+      studioUploadedMediaDataUrl = document.getElementById('enh-canvas').toDataURL('image/png');
+      studioUploadedMediaType = 'image';
+      document.getElementById('studio-media-url').value = '';
+      renderStudioMediaPreview();
+      showTab('studio');
+      document.getElementById('studio-status').textContent = 'Foto ottimizzata importata in Pubblica & Ottimizza!';
+    }
+
+    // =====================================
+    // MEDIA & VIDEO LAB — GENERA IMMAGINE AI
+    // =====================================
+    async function generateAIImage() {
+      const prompt = document.getElementById('gen-prompt').value.trim();
+      const size = document.getElementById('gen-size').value;
+      const status = document.getElementById('gen-status');
+      const wrap = document.getElementById('gen-preview-wrap');
+      if (!prompt) { status.textContent = 'Scrivi una descrizione per l'immagine.'; return; }
+
+      status.textContent = 'Generazione immagine in corso...';
+      try {
+        const res = await fetch('/api/smm/images/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify({ prompt, size })
+        });
+        if (!res.ok) throw new Error('fallback');
+        const data = await res.json();
+        lastGeneratedAiImageUrl = data.image_url;
+        status.textContent = 'Immagine generata con AI!';
+      } catch {
+        const [w, h] = size.split('x').map(Number);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, '#0f172a'); g.addColorStop(0.5, '#1e293b'); g.addColorStop(1, '#78350f');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = `bold ${Math.round(w * 0.05)}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        drawWrappedText(ctx, prompt.slice(0, 120), w / 2, h / 2, w * 0.8, Math.round(w * 0.07));
+        lastGeneratedAiImageUrl = c.toDataURL('image/png');
+        status.textContent = 'Anteprima mock locale (collega /api/smm/images/generate su server.js per generazione AI reale).';
+      }
+
+      wrap.innerHTML = `<img src="${lastGeneratedAiImageUrl}" style="max-width:100%; max-height:360px; border-radius:10px;" />`;
+      document.getElementById('gen-send-btn').classList.remove('hidden');
+    }
+
+    function sendGeneratedImageToStudio() {
+      if (!lastGeneratedAiImageUrl) return;
+      if (lastGeneratedAiImageUrl.startsWith('http')) {
+        document.getElementById('studio-media-url').value = lastGeneratedAiImageUrl;
+        studioUploadedMediaDataUrl = null;
+      } else {
+        studioUploadedMediaDataUrl = lastGeneratedAiImageUrl;
+        studioUploadedMediaType = 'image';
+        document.getElementById('studio-media-url').value = '';
+      }
+      renderStudioMediaPreview();
+      showTab('studio');
+      document.getElementById('studio-status').textContent = 'Immagine generata importata in Pubblica & Ottimizza!';
     }
 
     // =====================================
@@ -893,13 +1505,10 @@
     function parseClientsList() {
       const raw = document.getElementById('bc-clients').value.trim();
       if (!raw) return [];
-      return raw.split('\n').map(line => {
+      return raw.split('
+').map(line => {
         const parts = line.split(',').map(s => s.trim());
-        return {
-          name: parts[0] || 'cliente',
-          phone: parts[1] || '',
-          email: parts[2] || ''
-        };
+        return { name: parts[0] || 'cliente', phone: parts[1] || '', email: parts[2] || '' };
       }).filter(c => c.phone || c.email);
     }
 
@@ -910,7 +1519,8 @@
         'Luca Verdi,393337778889,luca@esempio.it',
         'Sara Conti,393339990001,sara@esempio.it',
         'Paolo Neri,393332223334,paolo@esempio.it'
-      ].join('\n');
+      ].join('
+');
       if (!document.getElementById('bc-message').value.trim()) {
         document.getElementById('bc-message').value = 'Ciao {{nome}}! Ti scriviamo per riservarti una promo dedicata questa settimana. Rispondi INFO per prenotare!';
       }
@@ -941,8 +1551,15 @@
       const first = valid[0];
       const text = msg.replaceAll('{{nome}}', first.name);
       previewEl.textContent = channel === 'email'
-        ? `A: ${first.email}\nOggetto: ${subject}\n\n${text}\n\nPer non ricevere più queste comunicazioni rispondi STOP.`
-        : `WhatsApp → ${first.phone}\n\n${text}`;
+        ? `A: ${first.email}
+Oggetto: ${subject}
+
+${text}
+
+Per non ricevere più queste comunicazioni rispondi STOP.`
+        : `WhatsApp → ${first.phone}
+
+${text}`;
     }
 
     async function runBroadcast(dryRun) {
@@ -955,14 +1572,8 @@
       const status = document.getElementById('bc-status');
       const logBox = document.getElementById('bc-log');
 
-      if (!consent) {
-        status.textContent = 'Devi confermare il consenso dei contatti prima di procedere.';
-        return;
-      }
-      if (!valid.length || !messageTemplate) {
-        status.textContent = 'Inserisci almeno un destinatario valido e il messaggio.';
-        return;
-      }
+      if (!consent) { status.textContent = 'Devi confermare il consenso dei contatti prima di procedere.'; return; }
+      if (!valid.length || !messageTemplate) { status.textContent = 'Inserisci almeno un destinatario valido e il messaggio.'; return; }
 
       if (!dryRun) {
         status.textContent = 'Invio richiesta al server...';
@@ -1009,24 +1620,16 @@
       img.classList.add('hidden');
       statusEl.textContent = 'Avvio sessione WhatsApp reale...';
 
-      await fetch('/api/whatsapp/qr/start', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${sessionToken}` }
-      });
+      await fetch('/api/whatsapp/qr/start', { method: 'POST', headers: { Authorization: `Bearer ${sessionToken}` } });
 
       if (qrPollTimer) clearInterval(qrPollTimer);
       qrPollTimer = setInterval(async () => {
-        const data = await fetch('/api/whatsapp/qr/status', {
-          headers: { Authorization: `Bearer ${sessionToken}` }
-        }).then(r => r.json());
-
+        const data = await fetch('/api/whatsapp/qr/status', { headers: { Authorization: `Bearer ${sessionToken}` } }).then(r => r.json());
         if (data.status === 'qr_ready' && data.qr) {
-          img.src = data.qr;
-          img.classList.remove('hidden');
+          img.src = data.qr; img.classList.remove('hidden');
           statusEl.textContent = 'Inquadra il QR code da WhatsApp sul telefono!';
         } else if (data.status === 'connected') {
-          img.classList.add('hidden');
-          logoutBtn.classList.remove('hidden');
+          img.classList.add('hidden'); logoutBtn.classList.remove('hidden');
           statusEl.textContent = `Collegato con successo (${data.connectedNumber || 'attivo'})!`;
           clearInterval(qrPollTimer);
           await refreshAll();
@@ -1038,10 +1641,7 @@
     }
 
     async function logoutWhatsAppQR() {
-      await fetch('/api/whatsapp/qr/logout', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${sessionToken}` }
-      });
+      await fetch('/api/whatsapp/qr/logout', { method: 'POST', headers: { Authorization: `Bearer ${sessionToken}` } });
       closeQrModal();
       await refreshAll();
     }
@@ -1143,6 +1743,8 @@
     }
 
     init();
+    drawPreviewFrame(0, 'Carica 2+ immagini per creare il video');
+    drawEnhancedImage();
   </script>
 </body>
 </html>
