@@ -66,7 +66,7 @@
     .nav-btn.active, .nav-btn:hover { background: rgba(245, 158, 11, 0.14); color: var(--accent); transform: none; }
     .sidebar-footer { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border-soft); font-size: 13px; color: var(--muted); }
 
-    .main { padding: 28px; max-width: 1280px; width: 100%; }
+    .main { padding: 28px; max-width: 1320px; width: 100%; }
     .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 12px; flex-wrap: wrap; }
     .pill {
       display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
@@ -78,6 +78,7 @@
 
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    .site-builder-grid { display: grid; grid-template-columns: minmax(340px, 460px) 1fr; gap: 16px; align-items: start; }
     .card {
       background: var(--glass); backdrop-filter: blur(16px);
       border: 1px solid var(--border-soft); border-radius: 16px; padding: 20px;
@@ -127,6 +128,19 @@
       border: 1px solid var(--border-soft); border-radius: 12px; padding: 12px; min-height: 260px; margin-top: 10px;
     }
     .canvas-preview-wrap canvas { max-width: 100%; max-height: 380px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+
+    /* SITE PREVIEW FRAME */
+    .preview-shell {
+      background: #05070c; border: 1px solid var(--border-soft); border-radius: 14px;
+      padding: 12px; display: flex; justify-content: center; min-height: 620px;
+    }
+    .preview-iframe {
+      width: 100%; height: 620px; border: none; border-radius: 10px; background: #fff;
+      transition: width .25s ease;
+    }
+    .preview-iframe.mobile { width: 390px; max-width: 100%; box-shadow: 0 18px 40px rgba(0,0,0,.6); }
+    .color-row { display: grid; grid-template-columns: 1fr 74px; gap: 8px; align-items: center; }
+    .color-row input[type=color] { height: 42px; padding: 2px; cursor: pointer; }
 
     .range-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 8px; }
     .range-item label { display: flex; justify-content: space-between; margin: 4px 0; font-size: 12px; }
@@ -182,6 +196,9 @@
     }
     #qr-modal-img { width: 250px; height: 250px; background: #fff; padding: 10px; border-radius: 14px; margin: 14px auto; display: block; }
 
+    @media (max-width: 1040px) {
+      .site-builder-grid { grid-template-columns: 1fr; }
+    }
     @media (max-width: 860px) {
       .app-shell { grid-template-columns: 1fr; }
       .sidebar { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border-soft); padding: 10px; }
@@ -197,7 +214,7 @@
   <div id="auth-view" class="auth-wrap layer">
     <div class="auth-card">
       <div class="brand">⚡ <span>JARVIS</span> 3D SUITE</div>
-      <p class="muted" style="margin-top:6px;">Social Media Manager AI · Pubblicazione multi-canale, Laboratorio Creativo Immagini/Video e Broadcast clienti.</p>
+      <p class="muted" style="margin-top:6px;">Social Media Manager AI · Mini-Siti con ordine WhatsApp, pubblicazione multi-canale e Media Lab.</p>
       <label for="email">Email</label>
       <input type="email" id="email" placeholder="nome@azienda.it" />
       <label for="password">Password</label>
@@ -216,6 +233,7 @@
       <div class="brand" style="padding: 4px 10px 16px;">⚡ <span>JARVIS</span> 3D</div>
       <button class="nav-btn active" onclick="showTab('dashboard', this)">📊 Dashboard</button>
       <button class="nav-btn" onclick="showTab('channels', this)">📱 Canali & QR Code</button>
+      <button class="nav-btn" onclick="showTab('sites', this)">🌐 Mini-Siti & Landing WA</button>
       <button class="nav-btn" onclick="showTab('studio', this)">🚀 Pubblica & Ottimizza</button>
       <button class="nav-btn" onclick="showTab('creative', this)">🎨 Media & Video Lab</button>
       <button class="nav-btn" onclick="showTab('broadcast', this)">📨 Broadcast Clienti</button>
@@ -233,7 +251,7 @@
       <div class="topbar">
         <div>
           <h2 style="margin:0;">Social Media Manager Control Center</h2>
-          <div class="muted">Crea immagini/video con testo temporizzato, ottimizza per ogni social e pubblica in automatico</div>
+          <div class="muted">Crea mini-siti ad alta conversione con ordine diretto su WhatsApp, gestisci social, Reel e AI</div>
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <span class="pill ok" id="credits-badge">Crediti: --</span>
@@ -255,6 +273,11 @@
             <div class="muted">Auto-reply per piattaforma</div>
           </div>
           <div class="card">
+            <div class="muted">Mini-Siti Pubblicati</div>
+            <div class="kpi-value" id="kpi-sites">0</div>
+            <div class="muted">Landing con ordine WhatsApp</div>
+          </div>
+          <div class="card">
             <div class="muted">Post in Coda</div>
             <div class="kpi-value" id="kpi-posts">0</div>
             <div class="muted">Programmati o in bozza</div>
@@ -270,7 +293,8 @@
             <h3 style="margin-top:0;">Azioni rapide</h3>
             <div style="display:flex; flex-direction:column; gap:10px;">
               <button class="cyan" onclick="openWhatsAppQR()">📷 Collega WhatsApp con QR Code Reale</button>
-              <button onclick="showTab('creative')">🎨 Crea Video / Migliora Immagini</button>
+              <button onclick="showTab('sites')">🌐 Crea Mini-Sito con Ordine WhatsApp</button>
+              <button class="secondary" onclick="showTab('creative')">🎨 Crea Video / Migliora Immagini</button>
               <button class="secondary" onclick="showTab('studio')">🚀 Pubblica & Ottimizza un Post</button>
               <button class="secondary" onclick="showTab('broadcast')">📨 Invia messaggio ai clienti</button>
             </div>
@@ -289,7 +313,127 @@
         <div class="grid-2" id="channels-grid"></div>
       </section>
 
-      <!-- PUBBLICA & OTTIMIZZA (EX CONTENT STUDIO) -->
+      <!-- MINI-SITI & LANDING WHATSAPP (NUOVO MODULO TOP) -->
+      <section id="tab-sites" class="hidden">
+        <div class="card" style="margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3 style="margin:0;">🌐 Mini-Siti & Landing con Ordine Diretto su WhatsApp</h3>
+              <div class="muted">Un mini-sito mobile-first con catalogo, carrello leggero e invio ordine precompilato su WhatsApp (`wa.me`). Zero commissioni, zero manutenzione e-commerce.</div>
+            </div>
+            <div class="btn-row" style="margin-top:0;">
+              <button class="secondary small" type="button" onclick="loadSiteExample('food')">🍕 Esempio Food</button>
+              <button class="secondary small" type="button" onclick="loadSiteExample('beauty')">✨ Esempio Estetica</button>
+              <button class="secondary small" type="button" onclick="loadSiteExample('service')">⚡ Esempio Servizio</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="site-builder-grid">
+          <!-- FORM BUILDER -->
+          <div class="card">
+            <h4 style="margin-top:0;">1. Brand & Design</h4>
+            <div class="grid-2" style="gap:10px;">
+              <div>
+                <label>Nome attività / brand</label>
+                <input id="site-brand" value="La Bottega del Gusto" oninput="updateSitePreview()" />
+              </div>
+              <div>
+                <label>Slug URL (/s/tuo-slug)</label>
+                <input id="site-slug" value="bottega-del-gusto" placeholder="mio-negozio" />
+              </div>
+            </div>
+
+            <div class="grid-2" style="gap:10px;">
+              <div>
+                <label>Numero WhatsApp (con prefisso, solo cifre)</label>
+                <input id="site-wa" value="393331234567" placeholder="393331234567" oninput="updateSitePreview()" />
+              </div>
+              <div>
+                <label>Tema grafico</label>
+                <select id="site-theme" onchange="updateSitePreview()">
+                  <option value="luxury" selected>Scuro Gold Luxury</option>
+                  <option value="minimal">Chiaro Minimal Elegante</option>
+                  <option value="food">Caldo Food & Artigianale</option>
+                  <option value="neon">Neon Tech Moderno</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="color-row">
+              <div>
+                <label>Testo CTA principale</label>
+                <input id="site-cta" value="Ordina ora su WhatsApp" oninput="updateSitePreview()" />
+              </div>
+              <div>
+                <label>Colore</label>
+                <input id="site-accent" type="color" value="#f59e0b" oninput="updateSitePreview()" />
+              </div>
+            </div>
+
+            <h4 style="margin:18px 0 6px;">2. Hero & Contenuti</h4>
+            <label>Badge in alto (opzionale)</label>
+            <input id="site-badge" value="Consegna rapida · Ordine diretto" oninput="updateSitePreview()" />
+
+            <label>Titolo principale (Headline)</label>
+            <input id="site-title" value="Qualità artigianale, ordinata in 10 secondi." oninput="updateSitePreview()" />
+
+            <label>Sottotitolo / Proposta di valore</label>
+            <textarea id="site-subtitle" rows="2" oninput="updateSitePreview()">Scegli i tuoi preferiti qui sotto e invia l'ordine direttamente su WhatsApp: ti confermiamo subito disponibilità e orario.</textarea>
+
+            <label>Immagine Hero (URL opzionale)</label>
+            <input id="site-hero-img" placeholder="https://.../foto-copertina.jpg" oninput="updateSitePreview()" />
+
+            <label>Orari, indirizzo o nota ritiro/consegna</label>
+            <input id="site-footer" value="Aperti Mar–Dom 09:00–21:00 · Ritiro in negozio o consegna locale" oninput="updateSitePreview()" />
+
+            <h4 style="margin:18px 0 6px;">3. Catalogo Prodotti / Servizi</h4>
+            <div class="muted">Una riga per prodotto: <code>Nome | Descrizione breve | Prezzo € | URL foto (opzionale)</code></div>
+            <textarea id="site-items" rows="5" oninput="updateSitePreview()">Box Degustazione Classica | Selezione di 6 specialità fresche del giorno | 18.00 |
+Torta Artigianale 6 porzioni | Preparata al momento con ingredienti naturali | 26.00 |
+Aperitivo per Due | Tagliere selezionato + 2 calici inclusi | 24.00 |</textarea>
+
+            <label class="chip-check" style="margin-top:10px; border-radius:10px; width:100%;">
+              <input type="checkbox" id="site-enable-cart" checked onchange="updateSitePreview()" />
+              Abilita mini-carrello con riepilogo ordine automatico su WhatsApp
+            </label>
+
+            <div class="btn-row">
+              <button class="green" onclick="publishLandingSite()">🚀 Pubblica Online (/s/slug)</button>
+              <button class="cyan" onclick="downloadLandingHtml()">⬇️ Scarica HTML</button>
+              <button class="secondary" onclick="copyLandingHtml()">📋 Copia codice</button>
+            </div>
+            <div id="site-status" class="muted" style="margin-top:8px;"></div>
+
+            <div id="site-live-box" class="webhook-box hidden" style="margin-top:10px;">
+              <div><strong>Link pubblico:</strong> <a id="site-live-link" href="#" target="_blank" style="color:var(--cyan);"></a></div>
+              <div class="btn-row" style="margin-top:8px;">
+                <button class="secondary small" type="button" onclick="openSiteQr()">📷 QR Code Mini-Sito</button>
+                <button class="secondary small" type="button" onclick="copyLiveSiteUrl()">📋 Copia Link</button>
+              </div>
+            </div>
+
+            <h4 style="margin:18px 0 8px;">I tuoi Mini-Siti salvati</h4>
+            <div id="sites-list" class="muted">Nessun sito pubblicato ancora.</div>
+          </div>
+
+          <!-- LIVE PREVIEW -->
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <h4 style="margin:0;">Anteprima Live Interattiva</h4>
+              <div style="display:flex; gap:6px;">
+                <button class="secondary small" type="button" onclick="setSitePreviewMode('desktop')">🖥 Desktop</button>
+                <button class="cyan small" type="button" onclick="setSitePreviewMode('mobile')">📱 Mobile</button>
+              </div>
+            </div>
+            <div class="preview-shell">
+              <iframe id="site-preview-frame" class="preview-iframe mobile" title="Anteprima mini-sito"></iframe>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PUBBLICA & OTTIMIZZA -->
       <section id="tab-studio" class="hidden">
         <div class="grid-2">
           <div class="card">
@@ -348,7 +492,7 @@
         </div>
       </section>
 
-      <!-- MEDIA & VIDEO LAB (NUOVO!) -->
+      <!-- MEDIA & VIDEO LAB -->
       <section id="tab-creative" class="hidden">
         <div class="card" style="margin-bottom:16px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
@@ -365,7 +509,6 @@
           </div>
         </div>
 
-        <!-- SUBTAB 1: CREA VIDEO DA IMMAGINI CON TESTO TEMPORIZZATO -->
         <div id="creative-video" class="grid-2">
           <div class="card">
             <h4 style="margin-top:0;">1. Immagini & Durata Video</h4>
@@ -403,7 +546,9 @@
             </div>
 
             <label>Testo ottimizzato a schermate (una riga per slide)</label>
-            <textarea id="vid-script" rows="4" placeholder="Riga 1 (Hook 0-3s)...&#10;Riga 2 (Valore)...&#10;Riga 3 (CTA finale)..."></textarea>
+            <textarea id="vid-script" rows="4" placeholder="Riga 1 (Hook 0-3s)...
+Riga 2 (Valore)...
+Riga 3 (CTA finale)..."></textarea>
 
             <div class="btn-row">
               <button onclick="renderSlideshowVideo()">🎬 Crea & Scarica Video (.webm)</button>
@@ -426,7 +571,6 @@
           </div>
         </div>
 
-        <!-- SUBTAB 2: MIGLIORA IMMAGINE -->
         <div id="creative-enhance" class="grid-2 hidden">
           <div class="card">
             <h4 style="margin-top:0;">Migliora una foto in un click</h4>
@@ -479,7 +623,6 @@
           </div>
         </div>
 
-        <!-- SUBTAB 3: GENERA IMMAGINE AI -->
         <div id="creative-generate" class="grid-2 hidden">
           <div class="card">
             <h4 style="margin-top:0;">Genera immagine da testo (AI)</h4>
@@ -527,8 +670,10 @@
             </div>
 
             <label>Lista clienti (un cliente per riga: <code>nome,telefono,email</code>)</label>
-            <textarea id="bc-clients" rows="5" placeholder="Mario Rossi,393331112223,mario@esempio.it&#10;Giulia Bianchi,393334445556,giulia@esempio.it" oninput="updateBroadcastPreview()"></textarea>
+            <textarea id="bc-clients" rows="5" placeholder="Mario Rossi,393331112223,mario@esempio.it
+Giulia Bianchi,393334445556,giulia@esempio.it" oninput="updateBroadcastPreview()"></textarea>
             <div class="btn-row" style="margin-top:6px;">
+              <button class="cyan small" type="button" onclick="importWhatsAppContacts()">📱 Importa rubrica WhatsApp</button>
               <button class="secondary small" type="button" onclick="loadSampleClients()">Carica 5 clienti di prova</button>
               <button class="secondary small" type="button" onclick="clearBroadcastClients()">Svuota lista</button>
             </div>
@@ -765,13 +910,14 @@
 
     let sb, sessionToken = null, currentUserId = null, history = [], qrPollTimer = null;
     let state = { channels: [], rules: [], ads: [] };
+    let userSites = [];
+    let lastLiveSiteUrl = '';
     let lastOptimizedVariants = {};
     let studioQueue = [];
     let studioUploadedMediaDataUrl = null;
     let studioUploadedMediaType = null;
 
-    // Creative lab state
-    let vidImages = []; // { img: HTMLImageElement, src: string }
+    let vidImages = [];
     let lastGeneratedVideoUrl = null;
     let enhImg = null;
     let lastGeneratedAiImageUrl = null;
@@ -817,11 +963,12 @@
     }
 
     function showTab(tab, btn) {
-      ['dashboard','channels','studio','creative','broadcast','rules','ads','assistant'].forEach(t => {
+      ['dashboard','channels','sites','studio','creative','broadcast','rules','ads','assistant'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
+      if (tab === 'sites') updateSitePreview();
     }
 
     function showCreativeSubtab(sub, btn) {
@@ -843,9 +990,11 @@
         document.getElementById('credits-badge').textContent = `Crediti: ${me.profile.credits}`;
         document.getElementById('plan-badge').textContent = `Piano: ${(me.profile.plan || 'free').toUpperCase()}`;
       }
+      userSites = Array.isArray(me.sites) ? me.sites : [];
       state = smm;
       renderDashboard();
       renderChannels();
+      renderSitesList();
       loadRuleIntoEditor();
       renderAds();
       updateBroadcastPreview();
@@ -854,6 +1003,7 @@
     function renderDashboard() {
       document.getElementById('kpi-channels').textContent = state.channels.filter(c => c.active).length;
       document.getElementById('kpi-rules').textContent = state.rules.length;
+      document.getElementById('kpi-sites').textContent = userSites.length;
       document.getElementById('kpi-posts').textContent = studioQueue.length;
       const list = document.getElementById('dashboard-channels-list');
       if (!state.channels.length) {
@@ -970,6 +1120,296 @@
     }
 
     // =====================================
+    // MINI-SITI & LANDING WHATSAPP
+    // =====================================
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"');
+    }
+
+    function parseSiteItems() {
+      return document.getElementById('site-items').value
+        .split('\n')
+        .map(line => line.trim())
+        .filter(Boolean)
+        .map((line, i) => {
+          const [name = 'Prodotto', desc = '', priceRaw = '0', img = ''] = line.split('|').map(x => x.trim());
+          const price = parseFloat(priceRaw.replace(',', '.')) || 0;
+          return { id: i, name, desc, price, img };
+        });
+    }
+
+    function getThemePalette(theme, accent) {
+      if (theme === 'minimal') return { bg: '#f8fafc', surface: '#ffffff', text: '#0f172a', muted: '#475569', border: 'rgba(15,23,42,.10)', accentText: '#09090b' };
+      if (theme === 'food') return { bg: '#16110d', surface: '#221a14', text: '#fdf6ef', muted: '#d6c3b2', border: 'rgba(245,158,11,.22)', accentText: '#140c06' };
+      if (theme === 'neon') return { bg: '#050816', surface: '#0b1228', text: '#eef2ff', muted: '#94a3b8', border: 'rgba(56,189,248,.28)', accentText: '#041018' };
+      return { bg: '#090b10', surface: '#121722', text: '#f8fafc', muted: '#9aa4b2', border: 'rgba(245,158,11,.26)', accentText: '#09090b' };
+    }
+
+    function buildLandingHtml() {
+      const brand = escapeHtml(document.getElementById('site-brand').value.trim() || 'La Tua Attività');
+      const wa = document.getElementById('site-wa').value.replace(/\D/g, '') || '393331234567';
+      const theme = document.getElementById('site-theme').value;
+      const accent = document.getElementById('site-accent').value || '#f59e0b';
+      const cta = escapeHtml(document.getElementById('site-cta').value.trim() || 'Ordina su WhatsApp');
+      const badge = escapeHtml(document.getElementById('site-badge').value.trim());
+      const title = escapeHtml(document.getElementById('site-title').value.trim());
+      const subtitle = escapeHtml(document.getElementById('site-subtitle').value.trim());
+      const heroImg = document.getElementById('site-hero-img').value.trim();
+      const footer = escapeHtml(document.getElementById('site-footer').value.trim());
+      const enableCart = document.getElementById('site-enable-cart').checked;
+      const items = parseSiteItems();
+      const p = getThemePalette(theme, accent);
+
+      const cardsHtml = items.map(it => {
+        const imgBlock = it.img && /^https?:\/\//i.test(it.img)
+          ? `<img src="${escapeHtml(it.img)}" alt="${escapeHtml(it.name)}" style="width:100%;height:170px;object-fit:cover;border-radius:12px;margin-bottom:12px;">`
+          : '';
+        const actionBtn = enableCart
+          ? `<button type="button" class="add-btn" onclick="addItem(${it.id})">+ Aggiungi</button>`
+          : `<a class="add-btn" style="text-decoration:none;text-align:center;" target="_blank" href="https://wa.me/${wa}?text=${encodeURIComponent(`Ciao ${brand}, vorrei ordinare: ${it.name} (€${it.price.toFixed(2)})`)}">Ordina su WA</a>`;
+        return `
+          <div class="item">
+            ${imgBlock}
+            <div class="item-top">
+              <h3>${escapeHtml(it.name)}</h3>
+              <span class="price">€${it.price.toFixed(2)}</span>
+            </div>
+            <p>${escapeHtml(it.desc)}</p>
+            ${actionBtn}
+          </div>`;
+      }).join('');
+
+      return `<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${brand} — Ordina su WhatsApp</title>
+<meta name="description" content="${subtitle}">
+<style>
+  *{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,sans-serif}
+  body{margin:0;background:${p.bg};color:${p.text};padding-bottom:96px;line-height:1.5}
+  .wrap{max-width:980px;margin:0 auto;padding:22px 18px}
+  header{display:flex;justify-content:space-between;align-items:center;padding:8px 0 22px;gap:12px}
+  .brand{font-weight:800;font-size:20px;letter-spacing:.4px}
+  .badge{display:inline-block;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;background:${accent}22;color:${accent};border:1px solid ${accent}55}
+  .hero{background:${p.surface};border:1px solid ${p.border};border-radius:22px;padding:28px 24px;margin-bottom:24px;overflow:hidden}
+  .hero h1{margin:12px 0 10px;font-size:clamp(28px,5vw,44px);line-height:1.12}
+  .hero p{margin:0 0 18px;color:${p.muted};font-size:16px;max-width:640px}
+  .hero-img{width:100%;max-height:320px;object-fit:cover;border-radius:16px;margin-top:18px}
+  .cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border-radius:12px;background:${accent};color:${p.accentText};font-weight:800;font-size:15px;text-decoration:none;border:none;cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  .item{background:${p.surface};border:1px solid ${p.border};border-radius:16px;padding:18px;display:flex;flex-direction:column}
+  .item-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .item h3{margin:0;font-size:17px}
+  .price{font-weight:800;color:${accent};white-space:nowrap}
+  .item p{margin:8px 0 16px;color:${p.muted};font-size:14px;flex:1}
+  .add-btn{width:100%;padding:11px;border-radius:10px;border:1px solid ${accent}66;background:${accent}18;color:${accent};font-weight:700;cursor:pointer}
+  .add-btn:hover{background:${accent};color:${p.accentText}}
+  footer{margin-top:28px;text-align:center;color:${p.muted};font-size:13px}
+  .sticky{position:fixed;left:0;right:0;bottom:0;background:${p.surface}ee;backdrop-filter:blur(14px);border-top:1px solid ${p.border};padding:12px 18px;display:flex;justify-content:center}
+  .sticky-in{width:100%;max-width:980px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .cart-info{font-size:14px;font-weight:700}
+  .cart-info small{display:block;font-weight:500;color:${p.muted}}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">${brand}</div>
+      <a class="cta" style="padding:9px 14px;font-size:13px;" target="_blank" href="https://wa.me/${wa}?text=${encodeURIComponent(`Ciao ${brand}, vorrei info!`)}">WhatsApp</a>
+    </header>
+    <section class="hero">
+      ${badge ? `<span class="badge">${badge}</span>` : ''}
+      <h1>${title}</h1>
+      <p>${subtitle}</p>
+      <a class="cta" target="_blank" href="https://wa.me/${wa}?text=${encodeURIComponent(`Ciao ${brand}, vorrei fare un ordine!`)}">💬 ${cta}</a>
+      ${heroImg && /^https?:\/\//i.test(heroImg) ? `<img class="hero-img" src="${escapeHtml(heroImg)}" alt="${brand}">` : ''}
+    </section>
+    <h2 style="margin:0 0 14px;font-size:21px;">Menu & Offerte</h2>
+    <section class="grid">${cardsHtml}</section>
+    <footer>${footer}</footer>
+  </div>
+  ${enableCart ? `
+  <div class="sticky">
+    <div class="sticky-in">
+      <div class="cart-info"><span id="c-count">0 articoli</span><small id="c-total">Totale: €0.00</small></div>
+      <button class="cta" type="button" onclick="sendOrder()">Ordina su WhatsApp →</button>
+    </div>
+  </div>
+  <script>
+    const ITEMS = ${JSON.stringify(items.map(i => ({ id: i.id, name: i.name, price: i.price })))};
+    const WA = ${JSON.stringify(wa)};
+    const BRAND = ${JSON.stringify(brand)};
+    const cart = {};
+    function addItem(id){
+      cart[id] = (cart[id] || 0) + 1;
+      let count = 0, total = 0;
+      for (const k in cart){ const it = ITEMS.find(x => x.id == k); if (it){ count += cart[k]; total += it.price * cart[k]; } }
+      document.getElementById('c-count').textContent = count + (count === 1 ? ' articolo' : ' articoli');
+      document.getElementById('c-total').textContent = 'Totale: €' + total.toFixed(2);
+    }
+    function sendOrder(){
+      const lines = [];
+      let total = 0;
+      for (const k in cart){
+        const it = ITEMS.find(x => x.id == k);
+        if (it){ lines.push('- ' + cart[k] + 'x ' + it.name + ' (€' + (it.price * cart[k]).toFixed(2) + ')'); total += it.price * cart[k]; }
+      }
+      const msg = lines.length
+        ? 'Ciao ' + BRAND + '! Vorrei ordinare:\\n' + lines.join('\\n') + '\\nTotale stimato: €' + total.toFixed(2)
+        : 'Ciao ' + BRAND + '! Vorrei fare un ordine o ricevere informazioni.';
+      window.open('https://wa.me/' + WA + '?text=' + encodeURIComponent(msg), '_blank');
+    }
+  <\/script>` : ''}
+</body>
+</html>`;
+    }
+
+    function updateSitePreview() {
+      const frame = document.getElementById('site-preview-frame');
+      if (frame) frame.srcdoc = buildLandingHtml();
+    }
+
+    function setSitePreviewMode(mode) {
+      document.getElementById('site-preview-frame')?.classList.toggle('mobile', mode === 'mobile');
+    }
+
+    function loadSiteExample(type) {
+      if (type === 'food') {
+        document.getElementById('site-brand').value = 'La Bottega del Gusto';
+        document.getElementById('site-slug').value = 'bottega-del-gusto';
+        document.getElementById('site-theme').value = 'food';
+        document.getElementById('site-accent').value = '#f59e0b';
+        document.getElementById('site-badge').value = 'Fresco ogni giorno · Ordina in 10s';
+        document.getElementById('site-title').value = 'Dolci e gelati artigianali, pronti da ritirare.';
+        document.getElementById('site-subtitle').value = 'Seleziona i prodotti e invia il riepilogo su WhatsApp: ti confermiamo subito l’orario.';
+        document.getElementById('site-items').value = 'Vaschetta Gelato 1 kg | Fino a 4 gusti artigianali a scelta | 24.00 |\nCrostata Classica | Burro di centrifuga e confettura naturale | 19.00 |\nBox 6 Bignè | Ripieni di crema fresca al momento | 15.00 |';
+      } else if (type === 'beauty') {
+        document.getElementById('site-brand').value = 'Atelier Bellezza';
+        document.getElementById('site-slug').value = 'atelier-bellezza';
+        document.getElementById('site-theme').value = 'minimal';
+        document.getElementById('site-accent').value = '#d97706';
+        document.getElementById('site-badge').value = 'Promo Weekend -20%';
+        document.getElementById('site-title').value = 'Prenota il tuo trattamento senza attese.';
+        document.getElementById('site-subtitle').value = 'Scegli i servizi desiderati e chiedi disponibilità direttamente su WhatsApp.';
+        document.getElementById('site-items').value = 'Pulizia Viso Deep Glow | Durata 60 min · Trattamento rigenerante | 49.00 |\nMassaggio Rilassante | Durata 50 min · Oli essenziali naturali | 55.00 |\nPacchetto Sposa / Evento | Prova + trattamento completo | 120.00 |';
+      } else {
+        document.getElementById('site-brand').value = 'Artsoftware2022';
+        document.getElementById('site-slug').value = 'vocalis-pro-landing';
+        document.getElementById('site-theme').value = 'neon';
+        document.getElementById('site-accent').value = '#38bdf8';
+        document.getElementById('site-badge').value = 'Setup in 24h · Zero pensieri';
+        document.getElementById('site-title').value = 'Automatizza le risposte WhatsApp della tua attività.';
+        document.getElementById('site-subtitle').value = 'Risposte AI anche ai vocali, rubrica salvata e broadcast mirati con un solo pannello.';
+        document.getElementById('site-items').value = 'Piano Starter | 1 numero WhatsApp + regole AI base | 49.00 |\nPiano Growth | WhatsApp + vocali + rubrica + broadcast | 99.00 |\nSetup Dedicato | Configurazione completa chiavi in mano | 190.00 |';
+      }
+      updateSitePreview();
+    }
+
+    function downloadLandingHtml() {
+      const html = buildLandingHtml();
+      const slug = (document.getElementById('site-slug').value || 'mini-sito').toLowerCase().replace(/[^a-z0-9-]/g, '-');
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${slug}.html`;
+      a.click();
+    }
+
+    function copyLandingHtml() {
+      navigator.clipboard?.writeText(buildLandingHtml());
+      document.getElementById('site-status').textContent = 'Codice HTML copiato negli appunti.';
+    }
+
+    async function publishLandingSite() {
+      const status = document.getElementById('site-status');
+      const slug = (document.getElementById('site-slug').value || 'mini-sito').toLowerCase().replace(/[^a-z0-9-]/g, '-');
+      const html = buildLandingHtml();
+      status.textContent = 'Pubblicazione online tramite JARVIS in corso...';
+
+      try {
+        const res = await fetch('/api/jarvis', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify({
+            message: `Usa esattamente il tool create_and_deploy_website con site_slug="${slug}" e questo html_code esatto senza modificarlo:\n${html}`
+          })
+        });
+        const data = await res.json();
+        const urlMatch = String(data.reply || '').match(/https?:\/\/[^\s"'<>]+\/s\/[^\s"'<>]+/);
+        if (urlMatch) {
+          lastLiveSiteUrl = urlMatch[0];
+          const liveBox = document.getElementById('site-live-box');
+          const link = document.getElementById('site-live-link');
+          link.href = lastLiveSiteUrl;
+          link.textContent = lastLiveSiteUrl;
+          liveBox.classList.remove('hidden');
+          status.textContent = 'Mini-sito pubblicato online!';
+          await refreshAll();
+        } else {
+          status.textContent = data.reply || 'Pubblicazione completata. Controlla la lista qui sotto.';
+          await refreshAll();
+        }
+      } catch (err) {
+        status.textContent = 'Impossibile pubblicare ora: usa "Scarica HTML" come backup.';
+      }
+    }
+
+    function copyLiveSiteUrl() {
+      if (!lastLiveSiteUrl) return;
+      navigator.clipboard?.writeText(lastLiveSiteUrl);
+      document.getElementById('site-status').textContent = 'Link pubblico copiato!';
+    }
+
+    async function openSiteQr(urlOverride) {
+      const targetUrl = urlOverride || lastLiveSiteUrl;
+      if (!targetUrl) return;
+      const modal = document.getElementById('qr-modal');
+      const img = document.getElementById('qr-modal-img');
+      const title = document.getElementById('qr-modal-title');
+      const desc = document.getElementById('qr-modal-desc');
+      const statusEl = document.getElementById('qr-modal-status');
+      document.getElementById('qr-logout-btn').classList.add('hidden');
+      title.textContent = 'QR Code Mini-Sito';
+      desc.textContent = targetUrl;
+      img.classList.add('hidden');
+      statusEl.textContent = 'Generazione QR...';
+      modal.classList.remove('hidden');
+
+      try {
+        const res = await fetch(`/api/qr/link?url=${encodeURIComponent(targetUrl)}`, {
+          headers: { Authorization: `Bearer ${sessionToken}` }
+        });
+        const data = await res.json();
+        if (data.qr) {
+          img.src = data.qr;
+          img.classList.remove('hidden');
+          statusEl.textContent = 'Stampalo su bancone, vetrine o volantini!';
+        } else {
+          statusEl.textContent = 'Errore generazione QR.';
+        }
+      } catch {
+        statusEl.textContent = 'Errore di rete.';
+      }
+    }
+
+    function renderSitesList() {
+      const el = document.getElementById('sites-list');
+      if (!el) return;
+      if (!userSites.length) { el.textContent = 'Nessun sito pubblicato ancora.'; return; }
+      el.innerHTML = userSites.map(s => {
+        const url = `${window.location.origin}/s/${s.slug}`;
+        return `<div class="variant-card" style="padding:10px; margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <a href="${url}" target="_blank" style="color:var(--cyan); font-weight:700;">/s/${s.slug}</a>
+            <button class="secondary small" type="button" onclick="openSiteQr('${url}')">QR</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    // =====================================
     // PUBBLICA & OTTIMIZZA
     // =====================================
     function getSelectedStudioPlatforms() {
@@ -1013,20 +1453,11 @@
         authority: 'Salva questo post per averlo sempre a portata di mano.'
       };
       const cta = ctaMap[goal] || ctaMap.engagement;
-      if (platform === 'instagram') return { text: `✨ ${base}
-
-${cta}`, hashtags: ['#socialmediamarketing', '#promo', '#novità'], best_time_hint: '18:30 – 20:30' };
-      if (platform === 'facebook') return { text: `${base}
-
-${cta}`, hashtags: ['#offerta', '#clienti'], best_time_hint: '12:30 – 14:00' };
-      if (platform === 'linkedin') return { text: `Un aggiornamento importante per il nostro pubblico:
-
-${base}
-
-${cta}`, hashtags: ['#business', '#innovazione', '#strategia'], best_time_hint: '08:30 – 10:00' };
+      if (platform === 'instagram') return { text: `✨ ${base}\n\n${cta}`, hashtags: ['#socialmediamarketing', '#promo', '#novità'], best_time_hint: '18:30 – 20:30' };
+      if (platform === 'facebook') return { text: `${base}\n\n${cta}`, hashtags: ['#offerta', '#clienti'], best_time_hint: '12:30 – 14:00' };
+      if (platform === 'linkedin') return { text: `Un aggiornamento importante per il nostro pubblico:\n\n${base}\n\n${cta}`, hashtags: ['#business', '#innovazione', '#strategia'], best_time_hint: '08:30 – 10:00' };
       if (platform === 'tiktok') return { text: `[Hook 3s] Non perdertelo! ${base} — ${cta}`, hashtags: ['#perte', '#italia', '#consigli'], best_time_hint: '19:00 – 21:30' };
-      return { text: `Ciao! ${base}
-${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
+      return { text: `Ciao! ${base}\n${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
     }
 
     async function optimizePost() {
@@ -1147,7 +1578,7 @@ ${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
     }
 
     // =====================================
-    // MEDIA & VIDEO LAB — VIDEO DA IMMAGINI
+    // MEDIA & VIDEO LAB
     // =====================================
     function updateVideoCanvasSize() {
       const canvas = document.getElementById('vid-canvas');
@@ -1347,9 +1778,6 @@ ${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
       document.getElementById('studio-status').textContent = 'Video importato dal Media & Video Lab!';
     }
 
-    // =====================================
-    // MEDIA & VIDEO LAB — MIGLIORA FOTO
-    // =====================================
     function loadEnhanceImage(e) {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -1441,9 +1869,6 @@ ${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
       document.getElementById('studio-status').textContent = 'Foto ottimizzata importata in Pubblica & Ottimizza!';
     }
 
-    // =====================================
-    // MEDIA & VIDEO LAB — GENERA IMMAGINE AI
-    // =====================================
     async function generateAIImage() {
       const prompt = document.getElementById('gen-prompt').value.trim();
       const size = document.getElementById('gen-size').value;
@@ -1500,6 +1925,33 @@ ${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
     // =====================================
     // BROADCAST CLIENTI
     // =====================================
+    async function importWhatsAppContacts() {
+      const status = document.getElementById('bc-status');
+      status.textContent = 'Lettura rubrica WhatsApp dal DB in corso...';
+      try {
+        const res = await fetch('/api/whatsapp/contacts', {
+          headers: { Authorization: `Bearer ${sessionToken}` }
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          status.textContent = data.error || 'Impossibile leggere la rubrica WhatsApp.';
+          return;
+        }
+        const list = Array.isArray(data.contacts) ? data.contacts : [];
+        if (!list.length) {
+          status.textContent = 'Nessun contatto salvato su DB ancora. Collega WhatsApp via QR o attendi la sincronizzazione.';
+          return;
+        }
+        document.getElementById('bc-clients').value = list
+          .map(c => `${String(c.name || 'Contatto').replace(/,/g, ' ')},${c.phone},`)
+          .join('\n');
+        updateBroadcastPreview();
+        status.textContent = `Importati ${list.length} contatti dal DB WhatsApp.`;
+      } catch {
+        status.textContent = 'Errore di rete durante l’importazione della rubrica.';
+      }
+    }
+
     function parseClientsList() {
       const raw = document.getElementById('bc-clients').value.trim();
       if (!raw) return [];
@@ -1547,15 +1999,8 @@ ${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
       const first = valid[0];
       const text = msg.replaceAll('{{nome}}', first.name);
       previewEl.textContent = channel === 'email'
-        ? `A: ${first.email}
-Oggetto: ${subject}
-
-${text}
-
-Per non ricevere più queste comunicazioni rispondi STOP.`
-        : `WhatsApp → ${first.phone}
-
-${text}`;
+        ? `A: ${first.email}\nOggetto: ${subject}\n\n${text}\n\nPer non ricevere più queste comunicazioni rispondi STOP.`
+        : `WhatsApp → ${first.phone}\n\n${text}`;
     }
 
     async function runBroadcast(dryRun) {
@@ -1741,6 +2186,7 @@ ${text}`;
     init();
     drawPreviewFrame(0, 'Carica 2+ immagini per creare il video');
     drawEnhancedImage();
+    updateSitePreview();
   </script>
 </body>
 </html>
