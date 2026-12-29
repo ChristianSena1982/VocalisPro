@@ -19,6 +19,7 @@
       --accent-glow: rgba(245, 158, 11, 0.35);
       --cyan: #38bdf8;
       --green: #10b981;
+      --red: #ef4444;
     }
     * { box-sizing: border-box; font-family: Inter, system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
@@ -49,9 +50,10 @@
     button.secondary { background: var(--glass-2); color: var(--text); border: 1px solid var(--border-soft); box-shadow: none; }
     button.small { padding: 7px 11px; font-size: 12px; }
     button.cyan { background: linear-gradient(135deg, #0ea5e9, #38bdf8); color: #041018; }
+    button.danger { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); box-shadow: none; }
 
     /* APP SHELL */
-    .app-shell { display: grid; grid-template-columns: 255px 1fr; min-height: 100vh; }
+    .app-shell { display: grid; grid-template-columns: 260px 1fr; min-height: 100vh; }
     .sidebar {
       background: rgba(10, 14, 23, 0.82); backdrop-filter: blur(18px);
       border-right: 1px solid var(--border-soft); padding: 24px 16px; display: flex; flex-direction: column; gap: 8px;
@@ -70,6 +72,7 @@
       font-size: 12px; font-weight: 600; background: var(--glass-2); border: 1px solid var(--border-soft);
     }
     .pill.ok { color: var(--green); border-color: rgba(16,185,129,.4); background: rgba(16,185,129,.12); }
+    .pill.warn { color: var(--accent); border-color: rgba(245,158,11,.4); background: rgba(245,158,11,.12); }
 
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
@@ -84,19 +87,41 @@
     label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0 5px; font-weight: 600; }
 
     .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .check-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+    .chip-check {
+      display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px;
+      background: rgba(10, 14, 24, 0.85); border: 1px solid var(--border-soft); font-size: 13px; cursor: pointer;
+    }
+    .chip-check input { width: auto; margin: 0; accent-color: var(--accent); }
+
     .webhook-box {
       margin-top: 10px; padding: 8px 10px; border-radius: 8px;
       background: rgba(7, 9, 15, 0.7); border: 1px solid var(--border-soft);
       font-size: 11.5px; color: var(--muted); word-break: break-all;
     }
-    .adv-panel {
-      margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-soft);
-    }
+    .adv-panel { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-soft); }
     .link-btn {
       background: none; border: none; color: var(--cyan); padding: 6px 0 0; font-size: 12px;
       font-weight: 600; cursor: pointer; text-align: left; box-shadow: none;
     }
     .link-btn:hover { transform: none; box-shadow: none; text-decoration: underline; }
+
+    .variant-card {
+      background: rgba(10, 14, 24, 0.75); border: 1px solid var(--border-soft);
+      border-radius: 12px; padding: 14px; margin-bottom: 12px;
+    }
+    .variant-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .preview-box {
+      padding: 12px; border-radius: 10px; background: rgba(7, 9, 15, 0.75);
+      border: 1px dashed rgba(56, 189, 248, 0.35); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap;
+    }
+    .log-list {
+      max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 10px;
+    }
+    .log-item {
+      font-size: 12.5px; padding: 8px 10px; border-radius: 8px;
+      background: rgba(10, 14, 24, 0.7); border-left: 3px solid var(--cyan);
+    }
 
     /* CHAT */
     .chat-box {
@@ -134,7 +159,7 @@
   <div id="auth-view" class="auth-wrap layer">
     <div class="auth-card">
       <div class="brand">⚡ <span>JARVIS</span> 3D SUITE</div>
-      <p class="muted" style="margin-top:6px;">Social Media Manager AI · QR pairing, regole multi-canale e campagne Ads.</p>
+      <p class="muted" style="margin-top:6px;">Social Media Manager AI · QR pairing, Content Studio, Broadcast clienti e campagne Ads.</p>
       <label for="email">Email</label>
       <input type="email" id="email" placeholder="nome@azienda.it" />
       <label for="password">Password</label>
@@ -153,6 +178,8 @@
       <div class="brand" style="padding: 4px 10px 16px;">⚡ <span>JARVIS</span> 3D</div>
       <button class="nav-btn active" onclick="showTab('dashboard', this)">📊 Dashboard</button>
       <button class="nav-btn" onclick="showTab('channels', this)">📱 Canali & QR Code</button>
+      <button class="nav-btn" onclick="showTab('studio', this)">✨ Content Studio</button>
+      <button class="nav-btn" onclick="showTab('broadcast', this)">📨 Broadcast Clienti</button>
       <button class="nav-btn" onclick="showTab('rules', this)">🤖 Regole Auto-Reply</button>
       <button class="nav-btn" onclick="showTab('ads', this)">🚀 Ads & Crescita</button>
       <button class="nav-btn" onclick="showTab('assistant', this)">💬 Assistente AI</button>
@@ -167,7 +194,7 @@
       <div class="topbar">
         <div>
           <h2 style="margin:0;">Social Media Manager Control Center</h2>
-          <div class="muted">Collegamento semplice: QR reale su WhatsApp, attivazione rapida per regole e webhook</div>
+          <div class="muted">Auto-reply multi-canale, ottimizzazione contenuti e invio mirato ai clienti del gestionale</div>
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <span class="pill ok" id="credits-badge">Crediti: --</span>
@@ -204,8 +231,8 @@
             <h3 style="margin-top:0;">Azioni rapide</h3>
             <div style="display:flex; flex-direction:column; gap:10px;">
               <button class="cyan" onclick="openWhatsAppQR()">📷 Collega WhatsApp con QR Code Reale</button>
-              <button onclick="showTab('channels')">Apri tutti i canali</button>
-              <button class="secondary" onclick="showTab('rules')">Imposta regole di risposta per piattaforma</button>
+              <button onclick="showTab('studio')">✨ Ottimizza un post per i social</button>
+              <button class="secondary" onclick="showTab('broadcast')">📨 Prepara invio ai clienti</button>
             </div>
           </div>
         </div>
@@ -216,10 +243,117 @@
         <div class="card" style="margin-bottom:16px;">
           <strong>Come funziona senza chiavi API</strong>
           <p class="muted" style="margin:6px 0 0;">
-            <b>WhatsApp</b> si collega con QR code reale. Per <b>Email</b> e i <b>Social</b> non serve cercare token: clicca <b>Attiva per regole</b> per abilitare le risposte in <i>Regole Auto-Reply</i>, oppure usa <b>Copia Webhook</b> se colleghi Make/Zapier/n8n.
+            <b>WhatsApp</b> si collega con QR code reale. Per <b>Email</b> e i <b>Social</b> clicca <b>Attiva per regole</b> per abilitare le risposte in <i>Regole Auto-Reply</i>, oppure usa <b>Copia Webhook</b> se colleghi Make/Zapier/n8n.
           </p>
         </div>
         <div class="grid-2" id="channels-grid"></div>
+      </section>
+
+      <!-- CONTENT STUDIO (NUOVO) -->
+      <section id="tab-studio" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-top:0;">✨ Crea e ottimizza contenuti</h3>
+            <label>Idea o testo base del post</label>
+            <textarea id="studio-content" rows="5" placeholder="Es: Questo weekend promo -20% su tutti i trattamenti viso! Posti limitati, scriveteci in DM o WhatsApp per prenotare."></textarea>
+
+            <label>Obiettivo</label>
+            <select id="studio-goal">
+              <option value="engagement">Engagement (commenti e salvataggi)</option>
+              <option value="lead">Lead / Messaggi in DM o WhatsApp</option>
+              <option value="vendita">Vendita diretta / Promo</option>
+              <option value="authority">Branding / Autorevolezza</option>
+            </select>
+
+            <label>Link media (immagine o video, opzionale)</label>
+            <input id="studio-media" placeholder="https://.../foto-promo.jpg" />
+
+            <label>Canali target</label>
+            <div class="check-row" id="studio-platforms">
+              <label class="chip-check"><input type="checkbox" value="instagram" checked /> Instagram</label>
+              <label class="chip-check"><input type="checkbox" value="facebook" checked /> Facebook</label>
+              <label class="chip-check"><input type="checkbox" value="linkedin" /> LinkedIn</label>
+              <label class="chip-check"><input type="checkbox" value="tiktok" /> TikTok</label>
+              <label class="chip-check"><input type="checkbox" value="whatsapp" /> WhatsApp</label>
+            </div>
+
+            <label>Data e ora pubblicazione programmata (opzionale)</label>
+            <input id="studio-schedule" type="datetime-local" />
+
+            <div class="btn-row">
+              <button onclick="optimizePost()">✨ Ottimizza con AI</button>
+              <button class="secondary" onclick="saveStudioDraft()">💾 Salva in coda</button>
+            </div>
+            <div id="studio-status" class="muted" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0;">Anteprima varianti per canale</h3>
+            <div id="studio-variants" class="muted">
+              Scrivi un'idea base e clicca <b>Ottimizza con AI</b> per vedere le versioni adattate a ogni social.
+            </div>
+            <h4 style="margin:18px 0 8px;">Coda post salvati (locale / test)</h4>
+            <div id="studio-queue" class="muted">Nessun post in coda.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BROADCAST CLIENTI (NUOVO) -->
+      <section id="tab-broadcast" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-top:0;">📨 Invia messaggio ai clienti del gestionale</h3>
+            <div class="grid-2" style="gap:10px;">
+              <div>
+                <label>Canale di invio</label>
+                <select id="bc-channel" onchange="updateBroadcastPreview()">
+                  <option value="whatsapp">WhatsApp (scaglionato 20–45s)</option>
+                  <option value="email">Email (Brevo / Resend)</option>
+                </select>
+              </div>
+              <div>
+                <label>Oggetto (solo Email)</label>
+                <input id="bc-subject" value="Una novità riservata ai nostri clienti" oninput="updateBroadcastPreview()" />
+              </div>
+            </div>
+
+            <label>Lista clienti (un cliente per riga: <code>nome,telefono,email</code>)</label>
+            <textarea id="bc-clients" rows="5" placeholder="Mario Rossi,393331112223,mario@esempio.it&#10;Giulia Bianchi,393334445556,giulia@esempio.it" oninput="updateBroadcastPreview()"></textarea>
+            <div class="btn-row" style="margin-top:6px;">
+              <button class="secondary small" type="button" onclick="loadSampleClients()">Carica 5 clienti di prova</button>
+              <button class="secondary small" type="button" onclick="clearBroadcastClients()">Svuota lista</button>
+            </div>
+
+            <label>Messaggio (usa <code>{{nome}}</code> per personalizzare)</label>
+            <textarea id="bc-message" rows="4" oninput="updateBroadcastPreview()" placeholder="Ciao {{nome}}! Abbiamo riservato uno sconto speciale per i nostri clienti abituali..."></textarea>
+
+            <label class="chip-check" style="margin-top:10px; border-radius:10px; width:100%;">
+              <input type="checkbox" id="bc-consent" checked />
+              Confermo che i contatti hanno dato consenso a ricevere comunicazioni
+            </label>
+
+            <div class="btn-row">
+              <button class="cyan" onclick="runBroadcast(true)">🧪 Simula invio (Dry Run)</button>
+              <button onclick="runBroadcast(false)">🚀 Avvia invio reale</button>
+            </div>
+            <div id="bc-status" class="muted" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0;">Anteprima & Registro invii</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+              <span class="pill" id="bc-count-pill">Destinatari validi: 0</span>
+              <span class="pill warn" id="bc-eta-pill">Tempo stimato: 0s</span>
+            </div>
+            <label>Anteprima primo cliente</label>
+            <div id="bc-preview" class="preview-box muted">Inserisci un cliente e un messaggio per vedere l'anteprima...</div>
+
+            <h4 style="margin:18px 0 6px;">Log operazione</h4>
+            <div id="bc-log" class="log-list">
+              <div class="muted">Nessun invio ancora avviato.</div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- REGOLE -->
@@ -311,7 +445,7 @@
       <section id="tab-assistant" class="hidden">
         <div class="card">
           <div id="chat-box" class="chat-box">
-            <div class="msg bot">Ciao! Sono JARVIS. Posso creare copy Ads, aggiornare le regole WhatsApp, pubblicare landing page, generare video MP4 o collegare Google Calendar.</div>
+            <div class="msg bot">Ciao! Sono JARVIS. Posso creare copy Ads, ottimizzare post, aggiornare le regole WhatsApp, pubblicare landing page, generare video MP4 o collegare Google Calendar.</div>
           </div>
           <div style="display:flex; gap:8px;">
             <button class="secondary" onclick="startVoice()">🎤</button>
@@ -422,12 +556,18 @@
 
     let sb, sessionToken = null, currentUserId = null, history = [], qrPollTimer = null;
     let state = { channels: [], rules: [], ads: [] };
+    let lastOptimizedVariants = {};
+    let studioQueue = [];
 
     async function init() {
-      const cfg = await fetch('/api/config').then(r => r.json());
-      sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
-      const { data: { session } } = await sb.auth.getSession();
-      if (session) onAuthenticated(session);
+      try {
+        const cfg = await fetch('/api/config').then(r => r.json());
+        sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+        const { data: { session } } = await sb.auth.getSession();
+        if (session) onAuthenticated(session);
+      } catch (e) {
+        console.warn('Modalità preview locale (backend non raggiungibile).');
+      }
     }
 
     async function signup() {
@@ -460,7 +600,7 @@
     }
 
     function showTab(tab, btn) {
-      ['dashboard','channels','rules','ads','assistant'].forEach(t => {
+      ['dashboard','channels','studio','broadcast','rules','ads','assistant'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
@@ -483,6 +623,7 @@
       renderChannels();
       loadRuleIntoEditor();
       renderAds();
+      updateBroadcastPreview();
     }
 
     function renderDashboard() {
@@ -607,6 +748,252 @@
       await refreshAll();
     }
 
+    // =====================================
+    // CONTENT STUDIO
+    // =====================================
+    function getSelectedStudioPlatforms() {
+      return Array.from(document.querySelectorAll('#studio-platforms input:checked')).map(el => el.value);
+    }
+
+    function buildLocalVariant(platform, base, goal) {
+      const ctaMap = {
+        engagement: 'Tu cosa ne pensi? Scrivilo nei commenti 👇',
+        lead: 'Scrivici "INFO" in privato per ricevere tutti i dettagli.',
+        vendita: 'Prenota ora prima che finiscano i posti disponibili.',
+        authority: 'Salva questo post per averlo sempre a portata di mano.'
+      };
+      const cta = ctaMap[goal] || ctaMap.engagement;
+      if (platform === 'instagram') {
+        return {
+          text: `✨ ${base}\n\n${cta}`,
+          hashtags: ['#socialmediamarketing', '#promo', '#novità', '#businessitalia'],
+          best_time_hint: '18:30 – 20:30'
+        };
+      }
+      if (platform === 'facebook') {
+        return {
+          text: `${base}\n\n${cta}`,
+          hashtags: ['#offerta', '#clienti'],
+          best_time_hint: '12:30 – 14:00'
+        };
+      }
+      if (platform === 'linkedin') {
+        return {
+          text: `Un aggiornamento importante per il nostro pubblico:\n\n${base}\n\n${cta}`,
+          hashtags: ['#business', '#innovazione', '#strategia'],
+          best_time_hint: '08:30 – 10:00'
+        };
+      }
+      if (platform === 'tiktok') {
+        return {
+          text: `[Hook 3s] Non perdertelo! ${base} — ${cta}`,
+          hashtags: ['#perte', '#italia', '#consigli'],
+          best_time_hint: '19:00 – 21:30'
+        };
+      }
+      return {
+        text: `Ciao! ${base}\n${cta}`,
+        hashtags: [],
+        best_time_hint: '10:00 – 12:00'
+      };
+    }
+
+    async function optimizePost() {
+      const content = document.getElementById('studio-content').value.trim();
+      const goal = document.getElementById('studio-goal').value;
+      const platforms = getSelectedStudioPlatforms();
+      const status = document.getElementById('studio-status');
+
+      if (!content || platforms.length === 0) {
+        status.textContent = 'Inserisci un testo base e seleziona almeno un canale.';
+        return;
+      }
+
+      status.textContent = 'Ottimizzazione in corso...';
+      try {
+        const res = await fetch('/api/smm/posts/optimize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify({ content, platforms, goal })
+        });
+        if (!res.ok) throw new Error('fallback');
+        const data = await res.json();
+        lastOptimizedVariants = data.variants || {};
+        status.textContent = 'Varianti generate da Groq AI.';
+      } catch {
+        const variants = {};
+        platforms.forEach(p => { variants[p] = buildLocalVariant(p, content, goal); });
+        lastOptimizedVariants = variants;
+        status.textContent = 'Anteprima generata in locale (aggiungi /api/smm/posts/optimize su server.js per Groq live).';
+      }
+
+      renderStudioVariants();
+    }
+
+    function renderStudioVariants() {
+      const box = document.getElementById('studio-variants');
+      const keys = Object.keys(lastOptimizedVariants);
+      if (!keys.length) {
+        box.textContent = 'Nessuna variante generata.';
+        return;
+      }
+      box.innerHTML = keys.map(p => {
+        const v = lastOptimizedVariants[p];
+        const tags = Array.isArray(v.hashtags) && v.hashtags.length ? v.hashtags.join(' ') : '';
+        return `
+          <div class="variant-card">
+            <div class="variant-head">
+              <strong>${p.toUpperCase()}</strong>
+              <span class="pill">Orario: ${v.best_time_hint || 'libero'}</span>
+            </div>
+            <textarea rows="3" oninput="lastOptimizedVariants['${p}'].text = this.value">${v.text || ''}</textarea>
+            ${tags ? `<div class="muted" style="margin-top:6px;">${tags}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function saveStudioDraft() {
+      const content = document.getElementById('studio-content').value.trim();
+      const platforms = getSelectedStudioPlatforms();
+      const schedule = document.getElementById('studio-schedule').value;
+      const status = document.getElementById('studio-status');
+      if (!content || !platforms.length) {
+        status.textContent = 'Scrivi il contenuto e seleziona almeno un canale.';
+        return;
+      }
+      studioQueue.unshift({
+        content,
+        platforms,
+        schedule: schedule || 'Bozza (non programmata)',
+        variants: JSON.parse(JSON.stringify(lastOptimizedVariants))
+      });
+      renderStudioQueue();
+      status.textContent = 'Salvato in coda di test.';
+    }
+
+    function renderStudioQueue() {
+      const el = document.getElementById('studio-queue');
+      if (!studioQueue.length) {
+        el.textContent = 'Nessun post in coda.';
+        return;
+      }
+      el.innerHTML = studioQueue.map(item => `
+        <div class="variant-card">
+          <strong>${item.platforms.map(p => p.toUpperCase()).join(' · ')}</strong>
+          <div class="muted" style="margin:4px 0;">${item.schedule}</div>
+          <div style="font-size:13px;">${item.content.slice(0, 140)}${item.content.length > 140 ? '...' : ''}</div>
+        </div>
+      `).join('');
+    }
+
+    // =====================================
+    // BROADCAST CLIENTI
+    // =====================================
+    function parseClientsList() {
+      const raw = document.getElementById('bc-clients').value.trim();
+      if (!raw) return [];
+      return raw.split('\n').map(line => {
+        const parts = line.split(',').map(s => s.trim());
+        return {
+          name: parts[0] || 'cliente',
+          phone: parts[1] || '',
+          email: parts[2] || ''
+        };
+      }).filter(c => c.phone || c.email);
+    }
+
+    function loadSampleClients() {
+      document.getElementById('bc-clients').value = [
+        'Mario Rossi,393331112223,mario@esempio.it',
+        'Giulia Bianchi,393334445556,giulia@esempio.it',
+        'Luca Verdi,393337778889,luca@esempio.it',
+        'Sara Conti,393339990001,sara@esempio.it',
+        'Paolo Neri,393332223334,paolo@esempio.it'
+      ].join('\n');
+      if (!document.getElementById('bc-message').value.trim()) {
+        document.getElementById('bc-message').value = 'Ciao {{nome}}! Ti scriviamo per riservarti una promo dedicata questa settimana. Rispondi INFO per prenotare!';
+      }
+      updateBroadcastPreview();
+    }
+
+    function clearBroadcastClients() {
+      document.getElementById('bc-clients').value = '';
+      updateBroadcastPreview();
+    }
+
+    function updateBroadcastPreview() {
+      const channel = document.getElementById('bc-channel').value;
+      const clients = parseClientsList();
+      const valid = clients.filter(c => channel === 'whatsapp' ? Boolean(c.phone) : Boolean(c.email));
+      const msg = document.getElementById('bc-message').value.trim();
+      const subject = document.getElementById('bc-subject').value.trim();
+
+      document.getElementById('bc-count-pill').textContent = `Destinatari validi: ${valid.length}`;
+      const etaSec = channel === 'whatsapp' ? valid.length * 30 : Math.ceil(valid.length * 0.5);
+      document.getElementById('bc-eta-pill').textContent = etaSec >= 60 ? `Tempo stimato: ~${Math.ceil(etaSec / 60)} min` : `Tempo stimato: ~${etaSec}s`;
+
+      const previewEl = document.getElementById('bc-preview');
+      if (!valid.length || !msg) {
+        previewEl.textContent = 'Inserisci almeno un cliente valido e il testo del messaggio.';
+        return;
+      }
+      const first = valid[0];
+      const text = msg.replaceAll('{{nome}}', first.name);
+      previewEl.textContent = channel === 'email'
+        ? `A: ${first.email}\nOggetto: ${subject}\n\n${text}\n\nPer non ricevere più queste comunicazioni rispondi STOP.`
+        : `WhatsApp → ${first.phone}\n\n${text}`;
+    }
+
+    async function runBroadcast(dryRun) {
+      const channel = document.getElementById('bc-channel').value;
+      const clients = parseClientsList();
+      const valid = clients.filter(c => channel === 'whatsapp' ? Boolean(c.phone) : Boolean(c.email));
+      const messageTemplate = document.getElementById('bc-message').value.trim();
+      const subject = document.getElementById('bc-subject').value.trim();
+      const consent = document.getElementById('bc-consent').checked;
+      const status = document.getElementById('bc-status');
+      const logBox = document.getElementById('bc-log');
+
+      if (!consent) {
+        status.textContent = 'Devi confermare il consenso dei contatti prima di procedere.';
+        return;
+      }
+      if (!valid.length || !messageTemplate) {
+        status.textContent = 'Inserisci almeno un destinatario valido e il messaggio.';
+        return;
+      }
+
+      if (!dryRun) {
+        status.textContent = 'Invio richiesta al server...';
+        try {
+          const res = await fetch('/api/smm/broadcasts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+            body: JSON.stringify({ channel, subject, messageTemplate, clients: valid, consent_confirmed: true })
+          });
+          if (!res.ok) throw new Error('Endpoint /api/smm/broadcasts non ancora presente su server.js');
+          const data = await res.json();
+          status.textContent = `Campagna accodata (${data.queued || valid.length} destinatari).`;
+          logBox.innerHTML = `<div class="log-item">✅ Invio reale avviato sul server per ${valid.length} contatti (${channel.toUpperCase()}).</div>`;
+          return;
+        } catch (err) {
+          status.textContent = err.message + ' — uso la simulazione qui sotto.';
+        }
+      } else {
+        status.textContent = `Simulazione completata per ${valid.length} contatti (${channel.toUpperCase()}).`;
+      }
+
+      logBox.innerHTML = valid.map(c => {
+        const target = channel === 'whatsapp' ? c.phone : c.email;
+        const preview = messageTemplate.replaceAll('{{nome}}', c.name).slice(0, 70);
+        return `<div class="log-item">🧪 <strong>${c.name}</strong> (${target}) — pronto: "${preview}${preview.length >= 70 ? '...' : ''}"</div>`;
+      }).join('');
+    }
+
+    // =====================================
+    // WHATSAPP QR / REGOLE / ADS / CHAT
+    // =====================================
     async function openWhatsAppQR() {
       const modal = document.getElementById('qr-modal');
       const img = document.getElementById('qr-modal-img');
