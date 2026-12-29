@@ -1191,8 +1191,7 @@ ${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
     }
 
     function getScriptLines() {
-      return document.getElementById('vid-script').value.split('
-').map(s => s.trim()).filter(Boolean);
+      return document.getElementById('vid-script').value.split('\n').map(s => s.trim()).filter(Boolean);
     }
 
     function optimizeVideoScript() {
@@ -1210,8 +1209,7 @@ ${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
       if (slidesCount >= 6) lines.push(`⭐ Chi l'ha provato non torna più indietro`);
       lines.push(`👉 Prenota ora in DM o su WhatsApp!`);
 
-      document.getElementById('vid-script').value = lines.slice(0, slidesCount).join('
-');
+      document.getElementById('vid-script').value = lines.slice(0, slidesCount).join('\n');
       document.getElementById('vid-status').textContent = `Testo calibrato per ${duration}s (${slidesCount} schermate da ~${perSlide}s l'una).`;
       drawPreviewFrame(0, lines[0]);
     }
@@ -1451,7 +1449,7 @@ ${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
       const size = document.getElementById('gen-size').value;
       const status = document.getElementById('gen-status');
       const wrap = document.getElementById('gen-preview-wrap');
-      if (!prompt) { status.textContent = 'Scrivi una descrizione per l'immagine.'; return; }
+      if (!prompt) { status.textContent = 'Scrivi una descrizione per l\'immagine.'; return; }
 
       status.textContent = 'Generazione immagine in corso...';
       try {
@@ -1505,8 +1503,7 @@ ${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
     function parseClientsList() {
       const raw = document.getElementById('bc-clients').value.trim();
       if (!raw) return [];
-      return raw.split('
-').map(line => {
+      return raw.split('\n').map(line => {
         const parts = line.split(',').map(s => s.trim());
         return { name: parts[0] || 'cliente', phone: parts[1] || '', email: parts[2] || '' };
       }).filter(c => c.phone || c.email);
@@ -1519,8 +1516,7 @@ ${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
         'Luca Verdi,393337778889,luca@esempio.it',
         'Sara Conti,393339990001,sara@esempio.it',
         'Paolo Neri,393332223334,paolo@esempio.it'
-      ].join('
-');
+      ].join('\n');
       if (!document.getElementById('bc-message').value.trim()) {
         document.getElementById('bc-message').value = 'Ciao {{nome}}! Ti scriviamo per riservarti una promo dedicata questa settimana. Rispondi INFO per prenotare!';
       }
