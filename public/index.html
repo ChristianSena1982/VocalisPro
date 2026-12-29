@@ -9,8 +9,8 @@
   <style>
     :root {
       --bg: #07090f;
-      --glass: rgba(16, 21, 34, 0.82);
-      --glass-2: rgba(24, 31, 49, 0.90);
+      --glass: rgba(16, 21, 34, 0.80);
+      --glass-2: rgba(24, 31, 49, 0.86);
       --border: rgba(245, 158, 11, 0.25);
       --border-soft: rgba(255, 255, 255, 0.09);
       --text: #f5f7fa;
@@ -66,7 +66,7 @@
     .nav-btn.active, .nav-btn:hover { background: rgba(245, 158, 11, 0.14); color: var(--accent); transform: none; }
     .sidebar-footer { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border-soft); font-size: 13px; color: var(--muted); }
 
-    .main { padding: 28px; max-width: 1380px; width: 100%; }
+    .main { padding: 28px; max-width: 1320px; width: 100%; }
     .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; gap: 12px; flex-wrap: wrap; }
     .pill {
       display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
@@ -78,7 +78,7 @@
 
     .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px; }
     .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
-    .site-builder-grid { display: grid; grid-template-columns: minmax(360px, 500px) 1fr; gap: 16px; align-items: start; }
+    .site-builder-grid { display: grid; grid-template-columns: minmax(340px, 460px) 1fr; gap: 16px; align-items: start; }
     .card {
       background: var(--glass); backdrop-filter: blur(16px);
       border: 1px solid var(--border-soft); border-radius: 16px; padding: 20px;
@@ -97,52 +97,95 @@
     }
     .chip-check input { width: auto; margin: 0; accent-color: var(--accent); }
 
-    .template-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 6px; }
-    .tpl-btn {
-      text-align: left; background: rgba(10, 14, 24, 0.85); color: var(--text);
-      border: 1px solid var(--border-soft); border-radius: 12px; padding: 10px 12px; box-shadow: none;
+    .subtabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .subtab-btn {
+      background: rgba(10, 14, 24, 0.8); color: var(--muted); border: 1px solid var(--border-soft);
+      padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: none;
     }
-    .tpl-btn.active { border-color: var(--accent); background: rgba(245, 158, 11, 0.14); color: var(--accent); }
-    .tpl-btn small { display: block; color: var(--muted); font-weight: 500; font-size: 11.5px; margin-top: 2px; }
+    .subtab-btn.active { background: rgba(56, 189, 248, 0.16); color: var(--cyan); border-color: rgba(56, 189, 248, 0.45); }
 
     .upload-zone {
-      border: 2px dashed rgba(245, 158, 11, 0.35); border-radius: 12px; padding: 14px;
+      border: 2px dashed rgba(245, 158, 11, 0.35); border-radius: 12px; padding: 18px;
       text-align: center; background: rgba(10, 14, 24, 0.65); cursor: pointer; transition: border-color .2s;
-      margin-top: 6px; font-size: 13px;
+      margin-top: 6px;
     }
     .upload-zone:hover { border-color: var(--accent); background: rgba(245, 158, 11, 0.06); }
-    .asset-strip { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-    .asset-chip {
-      display: inline-flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 10px;
-      background: rgba(10, 14, 24, 0.85); border: 1px solid var(--border-soft); font-size: 12px;
+    .media-preview-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-top: 12px;
     }
-    .asset-chip img { width: 34px; height: 34px; object-fit: cover; border-radius: 6px; }
+    .media-thumb {
+      position: relative; border-radius: 10px; overflow: hidden; border: 1px solid var(--border-soft);
+      background: #05070c; aspect-ratio: 1/1;
+    }
+    .media-thumb img, .media-thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .media-thumb .rm-btn {
+      position: absolute; top: 4px; right: 4px; padding: 2px 6px; font-size: 11px;
+      background: rgba(0,0,0,0.75); color: #fff; border-radius: 6px;
+    }
 
+    .canvas-preview-wrap {
+      display: flex; justify-content: center; align-items: center; background: #05070c;
+      border: 1px solid var(--border-soft); border-radius: 12px; padding: 12px; min-height: 260px; margin-top: 10px;
+    }
+    .canvas-preview-wrap canvas { max-width: 100%; max-height: 380px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.6); }
+
+    /* SITE PREVIEW FRAME */
     .preview-shell {
       background: #05070c; border: 1px solid var(--border-soft); border-radius: 14px;
-      padding: 12px; display: flex; justify-content: center; min-height: 680px;
+      padding: 12px; display: flex; justify-content: center; min-height: 620px;
     }
     .preview-iframe {
-      width: 100%; height: 680px; border: none; border-radius: 10px; background: #fff;
+      width: 100%; height: 620px; border: none; border-radius: 10px; background: #fff;
       transition: width .25s ease;
     }
     .preview-iframe.mobile { width: 390px; max-width: 100%; box-shadow: 0 18px 40px rgba(0,0,0,.6); }
     .color-row { display: grid; grid-template-columns: 1fr 74px; gap: 8px; align-items: center; }
     .color-row input[type=color] { height: 42px; padding: 2px; cursor: pointer; }
 
+    .range-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-top: 8px; }
+    .range-item label { display: flex; justify-content: space-between; margin: 4px 0; font-size: 12px; }
+    .range-item input[type=range] { padding: 0; accent-color: var(--accent); background: transparent; border: none; }
+
     .webhook-box {
-      margin-top: 10px; padding: 10px 12px; border-radius: 10px;
-      background: rgba(7, 9, 15, 0.78); border: 1px solid var(--border-soft);
-      font-size: 12px; color: var(--muted); word-break: break-all;
+      margin-top: 10px; padding: 8px 10px; border-radius: 8px;
+      background: rgba(7, 9, 15, 0.7); border: 1px solid var(--border-soft);
+      font-size: 11.5px; color: var(--muted); word-break: break-all;
     }
-    .dns-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
-    .dns-table th, .dns-table td { border-bottom: 1px solid var(--border-soft); padding: 6px 8px; text-align: left; }
-    .dns-table th { color: var(--cyan); }
+    .adv-panel { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border-soft); }
+    .link-btn {
+      background: none; border: none; color: var(--cyan); padding: 6px 0 0; font-size: 12px;
+      font-weight: 600; cursor: pointer; text-align: left; box-shadow: none;
+    }
+    .link-btn:hover { transform: none; box-shadow: none; text-decoration: underline; }
 
     .variant-card {
       background: rgba(10, 14, 24, 0.75); border: 1px solid var(--border-soft);
-      border-radius: 12px; padding: 12px; margin-bottom: 10px;
+      border-radius: 12px; padding: 14px; margin-bottom: 12px;
     }
+    .variant-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; flex-wrap: wrap; }
+    .preview-box {
+      padding: 12px; border-radius: 10px; background: rgba(7, 9, 15, 0.75);
+      border: 1px dashed rgba(56, 189, 248, 0.35); font-size: 13.5px; line-height: 1.5; white-space: pre-wrap;
+    }
+    .log-list {
+      max-height: 220px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 10px;
+    }
+    .log-item {
+      font-size: 12.5px; padding: 8px 10px; border-radius: 8px;
+      background: rgba(10, 14, 24, 0.7); border-left: 3px solid var(--cyan);
+    }
+
+    /* CHAT */
+    .chat-box {
+      height: 54vh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+      padding: 16px; background: rgba(7, 9, 15, 0.72); border: 1px solid var(--border-soft); border-radius: 14px; margin-bottom: 12px;
+    }
+    .msg { padding: 12px 15px; border-radius: 12px; max-width: 82%; line-height: 1.5; white-space: pre-wrap; font-size: 14px; }
+    .msg.user { background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #09090b; align-self: flex-end; font-weight: 500; }
+    .msg.bot { background: var(--glass-2); border: 1px solid var(--border-soft); align-self: flex-start; }
+    .tip-item { padding: 12px; background: rgba(10, 14, 24, 0.7); border-radius: 10px; border-left: 3px solid var(--accent); margin-bottom: 10px; font-size: 13.5px; line-height: 1.45; }
+
+    /* MODAL QR */
     .modal-backdrop {
       position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(8px);
       display: flex; align-items: center; justify-content: center; padding: 20px;
@@ -153,7 +196,9 @@
     }
     #qr-modal-img { width: 250px; height: 250px; background: #fff; padding: 10px; border-radius: 14px; margin: 14px auto; display: block; }
 
-    @media (max-width: 1080px) { .site-builder-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 1040px) {
+      .site-builder-grid { grid-template-columns: 1fr; }
+    }
     @media (max-width: 860px) {
       .app-shell { grid-template-columns: 1fr; }
       .sidebar { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--border-soft); padding: 10px; }
@@ -169,7 +214,7 @@
   <div id="auth-view" class="auth-wrap layer">
     <div class="auth-card">
       <div class="brand">⚡ <span>JARVIS</span> 3D SUITE</div>
-      <p class="muted" style="margin-top:6px;">Social Media Manager AI · Siti 3D & E-commerce WA, dominio custom e Media Lab.</p>
+      <p class="muted" style="margin-top:6px;">Social Media Manager AI · Mini-Siti con ordine WhatsApp, pubblicazione multi-canale e Media Lab.</p>
       <label for="email">Email</label>
       <input type="email" id="email" placeholder="nome@azienda.it" />
       <label for="password">Password</label>
@@ -187,10 +232,15 @@
     <aside class="sidebar">
       <div class="brand" style="padding: 4px 10px 16px;">⚡ <span>JARVIS</span> 3D</div>
       <button class="nav-btn active" onclick="showTab('dashboard', this)">📊 Dashboard</button>
-      <button class="nav-btn" onclick="showTab('sites', this)">🌐 Siti 3D & Dominio</button>
       <button class="nav-btn" onclick="showTab('channels', this)">📱 Canali & QR Code</button>
+      <button class="nav-btn" onclick="showTab('sites', this)">🌐 Mini-Siti & Landing WA</button>
+      <button class="nav-btn" onclick="showTab('studio', this)">🚀 Pubblica & Ottimizza</button>
+      <button class="nav-btn" onclick="showTab('creative', this)">🎨 Media & Video Lab</button>
+      <button class="nav-btn" onclick="showTab('broadcast', this)">📨 Broadcast Clienti</button>
       <button class="nav-btn" onclick="showTab('rules', this)">🤖 Regole Auto-Reply</button>
+      <button class="nav-btn" onclick="showTab('ads', this)">📈 Ads & Crescita</button>
       <button class="nav-btn" onclick="showTab('assistant', this)">💬 Assistente AI</button>
+
       <div class="sidebar-footer">
         <div id="user-email-label" style="margin-bottom:8px; word-break:break-all;"></div>
         <button class="secondary small" onclick="logout()" style="width:100%;">Esci</button>
@@ -201,7 +251,7 @@
       <div class="topbar">
         <div>
           <h2 style="margin:0;">Social Media Manager Control Center</h2>
-          <div class="muted">Autogenerazione 4 template (E-commerce WA, 3D Showcase, Editorial, Local Booking) + Dominio Cliente</div>
+          <div class="muted">Crea mini-siti ad alta conversione con ordine diretto su WhatsApp, gestisci social, Reel e AI</div>
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <span class="pill ok" id="credits-badge">Crediti: --</span>
@@ -223,146 +273,30 @@
             <div class="muted">Auto-reply per piattaforma</div>
           </div>
           <div class="card">
-            <div class="muted">Siti Pubblicati</div>
+            <div class="muted">Mini-Siti Pubblicati</div>
             <div class="kpi-value" id="kpi-sites">0</div>
-            <div class="muted">/s/:slug e domini custom</div>
+            <div class="muted">Landing con ordine WhatsApp</div>
           </div>
-        </div>
-        <div class="card">
-          <h3 style="margin-top:0;">Azioni rapide</h3>
-          <div class="btn-row">
-            <button onclick="showTab('sites')">🌐 Apri Builder Siti 3D & Dominio</button>
-            <button class="cyan" onclick="openWhatsAppQR()">📷 Collega WhatsApp QR</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- SITI 3D & DOMINIO -->
-      <section id="tab-sites" class="hidden">
-        <div class="card" style="margin-bottom:16px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-            <div>
-              <h3 style="margin:0;">🌐 Siti Autogenerati 3D / E-commerce WA + Dominio Cliente</h3>
-              <div class="muted">Logo e foto vanno su Supabase Storage (URL pubblici, niente base64 nell'HTML). I collegamenti WhatsApp restano bloccati anche dopo la rigenerazione AI.</div>
-            </div>
-            <div class="btn-row" style="margin-top:0;">
-              <button class="cyan small" type="button" onclick="autoGenerateSiteJSON()">✨ Autogenera con AI (JSON)</button>
-              <button class="secondary small" type="button" onclick="loadSitePreset('ecommerce')">🛒 E-commerce WA</button>
-              <button class="secondary small" type="button" onclick="loadSitePreset('3d')">🧊 3D Showcase</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="site-builder-grid">
           <div class="card">
-            <h4 style="margin-top:0;">1. Template (4 varianti)</h4>
-            <div class="template-grid">
-              <button class="tpl-btn active" id="tpl-ecommerce" type="button" onclick="selectTemplate('ecommerce')">
-                🛒 E-commerce Catalogo WA
-                <small>Carrello, varianti, stock, wa.me</small>
-              </button>
-              <button class="tpl-btn" id="tpl-3d" type="button" onclick="selectTemplate('3d')">
-                🧊 3D Showcase / Flagship
-                <small>Three.js hero, tilt card, hotspot</small>
-              </button>
-              <button class="tpl-btn" id="tpl-editorial" type="button" onclick="selectTemplate('editorial')">
-                ✦ Editorial / Luxury Brand
-                <small>Tipografia forte, storia, ordine</small>
-              </button>
-              <button class="tpl-btn" id="tpl-booking" type="button" onclick="selectTemplate('booking')">
-                ⚡ Local Booking & Promo
-                <small>Pacchetti, orari, FAQ, CTA fissa</small>
-              </button>
-            </div>
-
-            <h4 style="margin:16px 0 6px;">2. Brand & Collegamenti Intoccabili</h4>
-            <div class="grid-2" style="gap:10px;">
-              <div>
-                <label>Nome brand</label>
-                <input id="site-brand" value="Atelier Volo 3D" oninput="updateSitePreview()" />
-              </div>
-              <div>
-                <label>Slug (/s/slug)</label>
-                <input id="site-slug" value="atelier-volo-3d" oninput="updateDomainHints()" />
-              </div>
-            </div>
-            <div class="grid-2" style="gap:10px;">
-              <div>
-                <label>WhatsApp (solo cifre)</label>
-                <input id="site-wa" value="393331234567" oninput="updateSitePreview()" />
-              </div>
-              <div>
-                <label>Colore accent</label>
-                <div class="color-row">
-                  <input id="site-accent-hex" value="#f59e0b" oninput="syncColorFromText()" />
-                  <input id="site-accent" type="color" value="#f59e0b" oninput="syncColorFromPicker()" />
-                </div>
-              </div>
-            </div>
-
-            <h4 style="margin:16px 0 6px;">3. Upload Logo & Immagini (Supabase Storage)</h4>
-            <div class="upload-zone" onclick="document.getElementById('logo-file').click()">
-              🏷️ Carica Logo (PNG/SVG/WEBP · max 4MB)
-              <input id="logo-file" type="file" accept="image/*" class="hidden" onchange="uploadAsset('logo', event)" />
-            </div>
-            <input id="site-logo-url" placeholder="URL pubblico logo (https://...)" oninput="updateSitePreview()" style="margin-top:6px;" />
-
-            <div class="upload-zone" onclick="document.getElementById('gallery-files').click()">
-              🖼️ Carica Foto Prodotti / Hero (multiplo · max 4MB cad.)
-              <input id="gallery-files" type="file" accept="image/*" multiple class="hidden" onchange="uploadAsset('gallery', event)" />
-            </div>
-            <div id="uploaded-assets-strip" class="asset-strip"></div>
-
-            <h4 style="margin:16px 0 6px;">4. Contenuti & Catalogo</h4>
-            <label>Headline</label>
-            <input id="site-title" value="Esperienze 3D e ordini istantanei su WhatsApp." oninput="updateSitePreview()" />
-            <label>Sottotitolo</label>
-            <textarea id="site-subtitle" rows="2" oninput="updateSitePreview()">Catalogo interattivo, anteprima 3D e riepilogo ordine diretto senza commissioni.</textarea>
-            <label>Catalogo (<code>Nome | Descrizione | Prezzo € | URL Foto</code>)</label>
-            <textarea id="site-items" rows="4" oninput="updateSitePreview()">Box Flagship Pro | Edizione limitata con consegna rapida | 89.00 |
-Capsule 3D Edition | Packaging rigido + supporto dedicato | 129.00 |
-Consulenza Express | Setup completo + attivazione canale | 59.00 |</textarea>
-
-            <h4 style="margin:16px 0 6px;">5. Dominio del Cliente (Opzione Pro/Agency)</h4>
-            <label>Dominio o sottodominio cliente (es. shop.brand.it)</label>
-            <input id="site-custom-domain" placeholder="shop.brand.it" oninput="updateDomainHints()" />
-            <div class="webhook-box" id="dns-instructions">
-              <strong>Configurazione DNS (nessun hosting esterno necessario):</strong>
-              <table class="dns-table">
-                <thead><tr><th>Tipo</th><th>Nome</th><th>Valore</th></tr></thead>
-                <tbody>
-                  <tr><td>CNAME</td><td id="dns-host-label">shop</td><td id="dns-target-label">tuodominio.com</td></tr>
-                </tbody>
-              </table>
-              <div class="muted" style="margin-top:6px;">Attiva il proxy/SSL (es. Cloudflare) e salva il dominio su <code>user_sites.custom_domain</code>.</div>
-            </div>
-
-            <div class="btn-row">
-              <button class="green" type="button" onclick="saveAndPublishSite()">🚀 Salva & Pubblica</button>
-              <button class="cyan" type="button" onclick="downloadLandingHtml()">⬇️ Scarica HTML</button>
-              <button class="secondary" type="button" onclick="copyLandingHtml()">📋 Copia HTML</button>
-            </div>
-            <div id="site-status" class="muted" style="margin-top:8px;"></div>
-
-            <div id="site-live-box" class="webhook-box hidden">
-              <div><strong>URL nativo:</strong> <a id="site-live-link" href="#" target="_blank" style="color:var(--cyan);"></a></div>
-              <div id="site-custom-live-row" class="hidden" style="margin-top:4px;"><strong>Dominio cliente:</strong> <span id="site-custom-live-text" style="color:var(--green);"></span></div>
-            </div>
-
-            <h4 style="margin:16px 0 6px;">Siti salvati</h4>
-            <div id="sites-list" class="muted">Nessun sito salvato.</div>
+            <div class="muted">Post in Coda</div>
+            <div class="kpi-value" id="kpi-posts">0</div>
+            <div class="muted">Programmati o in bozza</div>
           </div>
+        </div>
 
+        <div class="grid-2">
           <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-              <h4 style="margin:0;">Anteprima Live (incluso 3D)</h4>
-              <div style="display:flex; gap:6px;">
-                <button class="secondary small" type="button" onclick="setSitePreviewMode('desktop')">🖥 Desktop</button>
-                <button class="cyan small" type="button" onclick="setSitePreviewMode('mobile')">📱 Mobile</button>
-              </div>
-            </div>
-            <div class="preview-shell">
-              <iframe id="site-preview-frame" class="preview-iframe mobile" title="Anteprima sito"></iframe>
+            <h3 style="margin-top:0;">Stato rapido canali</h3>
+            <div id="dashboard-channels-list" class="muted">Caricamento...</div>
+          </div>
+          <div class="card">
+            <h3 style="margin-top:0;">Azioni rapide</h3>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <button class="cyan" onclick="openWhatsAppQR()">📷 Collega WhatsApp con QR Code Reale</button>
+              <button onclick="showTab('sites')">🌐 Crea Mini-Sito con Ordine WhatsApp</button>
+              <button class="secondary" onclick="showTab('creative')">🎨 Crea Video / Migliora Immagini</button>
+              <button class="secondary" onclick="showTab('studio')">🚀 Pubblica & Ottimizza un Post</button>
+              <button class="secondary" onclick="showTab('broadcast')">📨 Invia messaggio ai clienti</button>
             </div>
           </div>
         </div>
@@ -370,34 +304,506 @@ Consulenza Express | Setup completo + attivazione canale | 59.00 |</textarea>
 
       <!-- CANALI -->
       <section id="tab-channels" class="hidden">
+        <div class="card" style="margin-bottom:16px;">
+          <strong>Come funziona senza chiavi API</strong>
+          <p class="muted" style="margin:6px 0 0;">
+            <b>WhatsApp</b> si collega con QR code reale. Per <b>Email</b> e i <b>Social</b> clicca <b>Attiva per regole</b> per abilitare le risposte in <i>Regole Auto-Reply</i>, oppure usa <b>Copia Webhook</b> se colleghi Make/Zapier/n8n.
+          </p>
+        </div>
         <div class="grid-2" id="channels-grid"></div>
+      </section>
+
+      <!-- MINI-SITI & LANDING WHATSAPP (NUOVO MODULO TOP) -->
+      <section id="tab-sites" class="hidden">
+        <div class="card" style="margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3 style="margin:0;">🌐 Mini-Siti & Landing con Ordine Diretto su WhatsApp</h3>
+              <div class="muted">Un mini-sito mobile-first con catalogo, carrello leggero e invio ordine precompilato su WhatsApp (`wa.me`). Zero commissioni, zero manutenzione e-commerce.</div>
+            </div>
+            <div class="btn-row" style="margin-top:0;">
+              <button class="secondary small" type="button" onclick="loadSiteExample('food')">🍕 Esempio Food</button>
+              <button class="secondary small" type="button" onclick="loadSiteExample('beauty')">✨ Esempio Estetica</button>
+              <button class="secondary small" type="button" onclick="loadSiteExample('service')">⚡ Esempio Servizio</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="site-builder-grid">
+          <!-- FORM BUILDER -->
+          <div class="card">
+            <h4 style="margin-top:0;">1. Brand & Design</h4>
+            <div class="grid-2" style="gap:10px;">
+              <div>
+                <label>Nome attività / brand</label>
+                <input id="site-brand" value="La Bottega del Gusto" oninput="updateSitePreview()" />
+              </div>
+              <div>
+                <label>Slug URL (/s/tuo-slug)</label>
+                <input id="site-slug" value="bottega-del-gusto" placeholder="mio-negozio" />
+              </div>
+            </div>
+
+            <div class="grid-2" style="gap:10px;">
+              <div>
+                <label>Numero WhatsApp (con prefisso, solo cifre)</label>
+                <input id="site-wa" value="393331234567" placeholder="393331234567" oninput="updateSitePreview()" />
+              </div>
+              <div>
+                <label>Tema grafico</label>
+                <select id="site-theme" onchange="updateSitePreview()">
+                  <option value="luxury" selected>Scuro Gold Luxury</option>
+                  <option value="minimal">Chiaro Minimal Elegante</option>
+                  <option value="food">Caldo Food & Artigianale</option>
+                  <option value="neon">Neon Tech Moderno</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="color-row">
+              <div>
+                <label>Testo CTA principale</label>
+                <input id="site-cta" value="Ordina ora su WhatsApp" oninput="updateSitePreview()" />
+              </div>
+              <div>
+                <label>Colore</label>
+                <input id="site-accent" type="color" value="#f59e0b" oninput="updateSitePreview()" />
+              </div>
+            </div>
+
+            <h4 style="margin:18px 0 6px;">2. Hero & Contenuti</h4>
+            <label>Badge in alto (opzionale)</label>
+            <input id="site-badge" value="Consegna rapida · Ordine diretto" oninput="updateSitePreview()" />
+
+            <label>Titolo principale (Headline)</label>
+            <input id="site-title" value="Qualità artigianale, ordinata in 10 secondi." oninput="updateSitePreview()" />
+
+            <label>Sottotitolo / Proposta di valore</label>
+            <textarea id="site-subtitle" rows="2" oninput="updateSitePreview()">Scegli i tuoi preferiti qui sotto e invia l'ordine direttamente su WhatsApp: ti confermiamo subito disponibilità e orario.</textarea>
+
+            <label>Immagine Hero (URL opzionale)</label>
+            <input id="site-hero-img" placeholder="https://.../foto-copertina.jpg" oninput="updateSitePreview()" />
+
+            <label>Orari, indirizzo o nota ritiro/consegna</label>
+            <input id="site-footer" value="Aperti Mar–Dom 09:00–21:00 · Ritiro in negozio o consegna locale" oninput="updateSitePreview()" />
+
+            <h4 style="margin:18px 0 6px;">3. Catalogo Prodotti / Servizi</h4>
+            <div class="muted">Una riga per prodotto: <code>Nome | Descrizione breve | Prezzo € | URL foto (opzionale)</code></div>
+            <textarea id="site-items" rows="5" oninput="updateSitePreview()">Box Degustazione Classica | Selezione di 6 specialità fresche del giorno | 18.00 |
+Torta Artigianale 6 porzioni | Preparata al momento con ingredienti naturali | 26.00 |
+Aperitivo per Due | Tagliere selezionato + 2 calici inclusi | 24.00 |</textarea>
+
+            <label class="chip-check" style="margin-top:10px; border-radius:10px; width:100%;">
+              <input type="checkbox" id="site-enable-cart" checked onchange="updateSitePreview()" />
+              Abilita mini-carrello con riepilogo ordine automatico su WhatsApp
+            </label>
+
+            <div class="btn-row">
+              <button class="green" onclick="publishLandingSite()">🚀 Pubblica Online (/s/slug)</button>
+              <button class="cyan" onclick="downloadLandingHtml()">⬇️ Scarica HTML</button>
+              <button class="secondary" onclick="copyLandingHtml()">📋 Copia codice</button>
+            </div>
+            <div id="site-status" class="muted" style="margin-top:8px;"></div>
+
+            <div id="site-live-box" class="webhook-box hidden" style="margin-top:10px;">
+              <div><strong>Link pubblico:</strong> <a id="site-live-link" href="#" target="_blank" style="color:var(--cyan);"></a></div>
+              <div class="btn-row" style="margin-top:8px;">
+                <button class="secondary small" type="button" onclick="openSiteQr()">📷 QR Code Mini-Sito</button>
+                <button class="secondary small" type="button" onclick="copyLiveSiteUrl()">📋 Copia Link</button>
+              </div>
+            </div>
+
+            <h4 style="margin:18px 0 8px;">I tuoi Mini-Siti salvati</h4>
+            <div id="sites-list" class="muted">Nessun sito pubblicato ancora.</div>
+          </div>
+
+          <!-- LIVE PREVIEW -->
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <h4 style="margin:0;">Anteprima Live Interattiva</h4>
+              <div style="display:flex; gap:6px;">
+                <button class="secondary small" type="button" onclick="setSitePreviewMode('desktop')">🖥 Desktop</button>
+                <button class="cyan small" type="button" onclick="setSitePreviewMode('mobile')">📱 Mobile</button>
+              </div>
+            </div>
+            <div class="preview-shell">
+              <iframe id="site-preview-frame" class="preview-iframe mobile" title="Anteprima mini-sito"></iframe>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PUBBLICA & OTTIMIZZA -->
+      <section id="tab-studio" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <h3 style="margin:0;">🚀 Pubblica & Ottimizza Post</h3>
+              <button class="cyan small" type="button" onclick="showTab('creative')">🎨 Apri Media & Video Lab</button>
+            </div>
+
+            <label>Testo o idea base del post</label>
+            <textarea id="studio-content" rows="4" placeholder="Es: Promo weekend -20% su tutti i trattamenti viso! Posti limitati, scriveteci in DM o WhatsApp per prenotare."></textarea>
+
+            <label>Obiettivo</label>
+            <select id="studio-goal">
+              <option value="engagement">Engagement (commenti e salvataggi)</option>
+              <option value="lead">Lead / Messaggi in DM o WhatsApp</option>
+              <option value="vendita">Vendita diretta / Promo</option>
+              <option value="authority">Branding / Autorevolezza</option>
+            </select>
+
+            <label>Media da allegare (carica file dal dispositivo oppure incolla un URL)</label>
+            <div class="upload-zone" onclick="document.getElementById('studio-file-input').click()">
+              📁 Clicca qui per caricare foto o video dal PC/telefono
+              <input id="studio-file-input" type="file" accept="image/*,video/*" class="hidden" onchange="handleStudioFileUpload(event)" />
+            </div>
+            <input id="studio-media-url" placeholder="Oppure incolla link pubblico: https://.../media.jpg" style="margin-top:8px;" oninput="renderStudioMediaPreview()" />
+            <div id="studio-media-preview" class="hidden" style="margin-top:10px;"></div>
+
+            <label>Canali collegati su cui pubblicare</label>
+            <div class="check-row" id="studio-platforms">
+              <label class="chip-check"><input type="checkbox" value="instagram" checked /> Instagram</label>
+              <label class="chip-check"><input type="checkbox" value="facebook" checked /> Facebook</label>
+              <label class="chip-check"><input type="checkbox" value="linkedin" /> LinkedIn</label>
+              <label class="chip-check"><input type="checkbox" value="tiktok" /> TikTok</label>
+              <label class="chip-check"><input type="checkbox" value="whatsapp" /> WhatsApp</label>
+            </div>
+
+            <label>Programmazione (lascia vuoto per pubblicare subito)</label>
+            <input id="studio-schedule" type="datetime-local" />
+
+            <div class="btn-row">
+              <button onclick="optimizePost()">✨ Ottimizza per ogni social</button>
+              <button class="green" onclick="publishOrSchedulePost()">🚀 Pubblica / Programma</button>
+              <button class="secondary" onclick="saveStudioDraft()">💾 Salva bozza</button>
+            </div>
+            <div id="studio-status" class="muted" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0;">Anteprima varianti ottimizzate</h3>
+            <div id="studio-variants" class="muted">
+              Scrivi un'idea base e clicca <b>Ottimizza per ogni social</b> per generare testi, hashtag e orario migliore per ciascuna piattaforma.
+            </div>
+            <h4 style="margin:18px 0 8px;">Coda di pubblicazione</h4>
+            <div id="studio-queue" class="muted">Nessun post in coda.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MEDIA & VIDEO LAB -->
+      <section id="tab-creative" class="hidden">
+        <div class="card" style="margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <h3 style="margin:0;">🎨 Media & Video Lab</h3>
+              <div class="muted">Migliora le tue foto, genera nuove immagini AI oppure trasforma più immagini in un video Reel/TikTok con testo già calibrato sui secondi scelti.</div>
+            </div>
+            <button class="secondary small" onclick="window.open('https://www.canva.com/', '_blank')">↗ Apri Canva</button>
+          </div>
+          <div class="subtabs" style="margin-top:14px; margin-bottom:0;">
+            <button class="subtab-btn active" onclick="showCreativeSubtab('video', this)">🎬 Crea Video da Immagini</button>
+            <button class="subtab-btn" onclick="showCreativeSubtab('enhance', this)">✨ Migliora Foto</button>
+            <button class="subtab-btn" onclick="showCreativeSubtab('generate', this)">🤖 Genera Immagine AI</button>
+          </div>
+        </div>
+
+        <div id="creative-video" class="grid-2">
+          <div class="card">
+            <h4 style="margin-top:0;">1. Immagini & Durata Video</h4>
+            <div class="upload-zone" onclick="document.getElementById('vid-images-input').click()">
+              🖼️ Carica 2 o più immagini (JPG / PNG / WEBP)
+              <input id="vid-images-input" type="file" accept="image/*" multiple class="hidden" onchange="handleVideoImagesUpload(event)" />
+            </div>
+            <div id="vid-thumbs" class="media-preview-grid"></div>
+
+            <div class="grid-2" style="gap:10px; margin-top:8px;">
+              <div>
+                <label>Durata totale (secondi)</label>
+                <select id="vid-duration" onchange="optimizeVideoScript()">
+                  <option value="10">10 secondi (Storia / Teaser)</option>
+                  <option value="15" selected>15 secondi (Reel / TikTok veloce)</option>
+                  <option value="30">30 secondi (Promo completa)</option>
+                  <option value="45">45 secondi (Storytelling)</option>
+                </select>
+              </div>
+              <div>
+                <label>Formato</label>
+                <select id="vid-aspect" onchange="updateVideoCanvasSize()">
+                  <option value="9:16" selected>9:16 Verticale (Reel / TikTok / Shorts)</option>
+                  <option value="1:1">1:1 Quadrato (Feed IG / FB)</option>
+                  <option value="16:9">16:9 Orizzontale (YouTube / LinkedIn)</option>
+                </select>
+              </div>
+            </div>
+
+            <label>Tema o promo per il testo sul video</label>
+            <textarea id="vid-topic" rows="3" placeholder="Es: Promo weekend centro estetico: -20% su pulizia viso e massaggio rilassante. Solo sabato e domenica!"></textarea>
+
+            <div class="btn-row">
+              <button class="cyan" onclick="optimizeVideoScript()">✨ Genera testo per i secondi scelti</button>
+            </div>
+
+            <label>Testo ottimizzato a schermate (una riga per slide)</label>
+            <textarea id="vid-script" rows="4" placeholder="Riga 1 (Hook 0-3s)...
+Riga 2 (Valore)...
+Riga 3 (CTA finale)..."></textarea>
+
+            <div class="btn-row">
+              <button onclick="renderSlideshowVideo()">🎬 Crea & Scarica Video (.webm)</button>
+              <button class="green" onclick="sendGeneratedVideoToStudio()">➡️ Invia a Pubblica & Ottimizza</button>
+            </div>
+            <div id="vid-status" class="muted" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="card">
+            <h4 style="margin-top:0;">Anteprima Video Live</h4>
+            <div class="canvas-preview-wrap">
+              <canvas id="vid-canvas" width="540" height="960"></canvas>
+            </div>
+            <video id="vid-output-player" controls class="hidden" style="width:100%; max-height:360px; margin-top:12px; border-radius:10px; background:#000;"></video>
+            <div id="vid-download-wrap" class="btn-row hidden">
+              <a id="vid-download-link" download="jarvis-reel.webm" style="text-decoration:none;">
+                <button class="cyan small">⬇️ Scarica il Video</button>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div id="creative-enhance" class="grid-2 hidden">
+          <div class="card">
+            <h4 style="margin-top:0;">Migliora una foto in un click</h4>
+            <div class="upload-zone" onclick="document.getElementById('enh-input').click()">
+              📷 Carica la foto da migliorare
+              <input id="enh-input" type="file" accept="image/*" class="hidden" onchange="loadEnhanceImage(event)" />
+            </div>
+
+            <div class="btn-row">
+              <button class="cyan small" onclick="applyEnhancePreset('auto')">✨ Auto-Luminosità</button>
+              <button class="secondary small" onclick="applyEnhancePreset('vivid')">🌈 Colori Vividi</button>
+              <button class="secondary small" onclick="applyEnhancePreset('cinema')">🎬 Cinema</button>
+              <button class="secondary small" onclick="applyEnhancePreset('bw')">⚫ B&N</button>
+              <button class="secondary small" onclick="applyEnhancePreset('reset')">Reset</button>
+            </div>
+
+            <div class="range-grid">
+              <div class="range-item">
+                <label>Luminosità <span id="val-bright">100%</span></label>
+                <input type="range" id="enh-bright" min="50" max="160" value="100" oninput="drawEnhancedImage()" />
+              </div>
+              <div class="range-item">
+                <label>Contrasto <span id="val-contrast">100%</span></label>
+                <input type="range" id="enh-contrast" min="50" max="180" value="100" oninput="drawEnhancedImage()" />
+              </div>
+              <div class="range-item">
+                <label>Saturazione <span id="val-sat">100%</span></label>
+                <input type="range" id="enh-sat" min="0" max="200" value="100" oninput="drawEnhancedImage()" />
+              </div>
+              <div class="range-item">
+                <label>Nitidezza / Calore <span id="val-warm">0</span></label>
+                <input type="range" id="enh-warm" min="0" max="50" value="0" oninput="drawEnhancedImage()" />
+              </div>
+            </div>
+
+            <label>Testo sovrapposto (opzionale)</label>
+            <input id="enh-overlay" placeholder="Es: PROMO -20% SOLO OGGI" oninput="drawEnhancedImage()" />
+
+            <div class="btn-row">
+              <button onclick="downloadEnhancedImage()">⬇️ Scarica PNG</button>
+              <button class="green" onclick="sendEnhancedToStudio()">➡️ Invia a Pubblica & Ottimizza</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h4 style="margin-top:0;">Anteprima Foto</h4>
+            <div class="canvas-preview-wrap">
+              <canvas id="enh-canvas" width="600" height="600"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div id="creative-generate" class="grid-2 hidden">
+          <div class="card">
+            <h4 style="margin-top:0;">Genera immagine da testo (AI)</h4>
+            <label>Descrivi l'immagine che vuoi creare</label>
+            <textarea id="gen-prompt" rows="4" placeholder="Es: Foto professionale di una crema viso biologica su marmo bianco con luce naturale calda, stile lusso minimalista, ultra dettagliata"></textarea>
+            <label>Formato</label>
+            <select id="gen-size">
+              <option value="1024x1024">1:1 Quadrato (Instagram / Facebook)</option>
+              <option value="1080x1350">4:5 Verticale Feed (Instagram)</option>
+              <option value="720x1280">9:16 Verticale (Storia / Reel)</option>
+            </select>
+            <div class="btn-row">
+              <button onclick="generateAIImage()">🤖 Genera Immagine</button>
+              <button class="green hidden" id="gen-send-btn" onclick="sendGeneratedImageToStudio()">➡️ Invia a Pubblica & Ottimizza</button>
+            </div>
+            <div id="gen-status" class="muted" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="card">
+            <h4 style="margin-top:0;">Risultato generato</h4>
+            <div class="canvas-preview-wrap" id="gen-preview-wrap">
+              <span class="muted">L'immagine generata apparirà qui.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- BROADCAST CLIENTI -->
+      <section id="tab-broadcast" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-top:0;">📨 Invia messaggio ai clienti del gestionale</h3>
+            <div class="grid-2" style="gap:10px;">
+              <div>
+                <label>Canale di invio</label>
+                <select id="bc-channel" onchange="updateBroadcastPreview()">
+                  <option value="whatsapp">WhatsApp (scaglionato 20–45s)</option>
+                  <option value="email">Email (Brevo / Resend)</option>
+                </select>
+              </div>
+              <div>
+                <label>Oggetto (solo Email)</label>
+                <input id="bc-subject" value="Una novità riservata ai nostri clienti" oninput="updateBroadcastPreview()" />
+              </div>
+            </div>
+
+            <label>Lista clienti (un cliente per riga: <code>nome,telefono,email</code>)</label>
+            <textarea id="bc-clients" rows="5" placeholder="Mario Rossi,393331112223,mario@esempio.it
+Giulia Bianchi,393334445556,giulia@esempio.it" oninput="updateBroadcastPreview()"></textarea>
+            <div class="btn-row" style="margin-top:6px;">
+              <button class="cyan small" type="button" onclick="importWhatsAppContacts()">📱 Importa rubrica WhatsApp</button>
+              <button class="secondary small" type="button" onclick="loadSampleClients()">Carica 5 clienti di prova</button>
+              <button class="secondary small" type="button" onclick="clearBroadcastClients()">Svuota lista</button>
+            </div>
+
+            <label>Messaggio (usa <code>{{nome}}</code> per personalizzare)</label>
+            <textarea id="bc-message" rows="4" oninput="updateBroadcastPreview()" placeholder="Ciao {{nome}}! Abbiamo riservato uno sconto speciale per i nostri clienti abituali..."></textarea>
+
+            <label class="chip-check" style="margin-top:10px; border-radius:10px; width:100%;">
+              <input type="checkbox" id="bc-consent" checked />
+              Confermo che i contatti hanno dato consenso a ricevere comunicazioni
+            </label>
+
+            <div class="btn-row">
+              <button class="cyan" onclick="runBroadcast(true)">🧪 Simula invio (Dry Run)</button>
+              <button onclick="runBroadcast(false)">🚀 Avvia invio reale</button>
+            </div>
+            <div id="bc-status" class="muted" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0;">Anteprima & Registro invii</h3>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+              <span class="pill" id="bc-count-pill">Destinatari validi: 0</span>
+              <span class="pill warn" id="bc-eta-pill">Tempo stimato: 0s</span>
+            </div>
+            <label>Anteprima primo cliente</label>
+            <div id="bc-preview" class="preview-box muted">Inserisci un cliente e un messaggio per vedere l'anteprima...</div>
+
+            <h4 style="margin:18px 0 6px;">Log operazione</h4>
+            <div id="bc-log" class="log-list">
+              <div class="muted">Nessun invio ancora avviato.</div>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- REGOLE -->
       <section id="tab-rules" class="hidden">
         <div class="card">
-          <h3 style="margin-top:0;">Regole Auto-Reply</h3>
-          <select id="rule-platform" onchange="loadRuleIntoEditor()">
-            <option value="whatsapp">WhatsApp</option>
-            <option value="email">Email</option>
-            <option value="instagram">Instagram</option>
-            <option value="facebook">Facebook</option>
-          </select>
-          <label>Tono</label>
-          <input id="rule-tone" value="professionale" />
-          <label>Istruzioni AI</label>
-          <textarea id="rule-text" rows="6"></textarea>
-          <button style="margin-top:12px;" onclick="savePlatformRule()">Salva regole</button>
-          <span id="rule-status" class="muted" style="margin-left:10px;"></span>
+          <h3 style="margin-top:0;">Regole di risposta automatica per piattaforma</h3>
+          <div class="grid-2">
+            <div>
+              <label>Piattaforma</label>
+              <select id="rule-platform" onchange="loadRuleIntoEditor()">
+                <option value="whatsapp">WhatsApp Business</option>
+                <option value="email">Email</option>
+                <option value="instagram">Instagram DM & Commenti</option>
+                <option value="facebook">Facebook Messenger</option>
+                <option value="tiktok">TikTok Messaggi</option>
+                <option value="linkedin">LinkedIn Messaggi</option>
+              </select>
+            </div>
+            <div>
+              <label>Tono di voce</label>
+              <select id="rule-tone">
+                <option value="professionale">Professionale e chiaro</option>
+                <option value="amichevole">Amichevole e diretto</option>
+                <option value="vendita">Orientato alla conversione</option>
+                <option value="supporto">Supporto clienti empatico</option>
+              </select>
+            </div>
+          </div>
+          <label>Parole chiave trigger (separate da virgola)</label>
+          <input id="rule-keywords" placeholder="prezzo, orari, prenotazione, preventivo" />
+          <label>Istruzioni per l'AI</label>
+          <textarea id="rule-text" rows="7" placeholder="Descrivi servizi, prezzi, orari, link e comportamento automatico..."></textarea>
+          <div style="display:flex; gap:10px; align-items:center; margin-top:14px;">
+            <button onclick="savePlatformRule()">Salva regole su Supabase</button>
+            <span id="rule-status" class="muted"></span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ADS -->
+      <section id="tab-ads" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <h3 style="margin-top:0;">Crea bozza campagna Ads</h3>
+            <label>Nome campagna</label>
+            <input id="ad-name" placeholder="es. Promo Weekend - Nuovi Clienti" />
+            <div class="grid-2">
+              <div>
+                <label>Piattaforma</label>
+                <select id="ad-platform">
+                  <option value="meta">Meta Ads (IG + FB)</option>
+                  <option value="tiktok">TikTok Ads</option>
+                  <option value="google">Google / YouTube</option>
+                  <option value="linkedin">LinkedIn Ads</option>
+                </select>
+              </div>
+              <div>
+                <label>Budget giornaliero (€)</label>
+                <input id="ad-budget" type="number" value="15" min="1" />
+              </div>
+            </div>
+            <label>Obiettivo</label>
+            <select id="ad-objective">
+              <option value="Messaggi WhatsApp / DM">Messaggi WhatsApp / DM</option>
+              <option value="Generazione Contatti (Lead)">Generazione Contatti (Lead)</option>
+              <option value="Copertura e Nuovi Follower">Copertura e Nuovi Follower</option>
+              <option value="Vendite Sito Web">Vendite Sito Web</option>
+            </select>
+            <label>Pubblico target</label>
+            <input id="ad-audience" placeholder="es. 25-50 anni, raggio 15 km" />
+            <label>Copy annuncio</label>
+            <textarea id="ad-copy" rows="4" placeholder="Hook + beneficio + CTA..."></textarea>
+            <button onclick="saveAdCampaign()" style="margin-top:12px;">Salva bozza</button>
+            <span id="ad-status" class="muted" style="margin-left:10px;"></span>
+          </div>
+
+          <div class="card">
+            <h3 style="margin-top:0;">Consigli per aumentare fan e visibilità</h3>
+            <div class="tip-item"><strong>Primi 3 secondi:</strong> nei Reel e TikTok mostra subito il risultato o un hook chiaro a schermo.</div>
+            <div class="tip-item"><strong>Commento → DM automatico:</strong> invita a scrivere una parola chiave (es. "INFO") per attivare la risposta del bot.</div>
+            <div class="tip-item"><strong>Test Ads rapido:</strong> lancia sempre 2 creatività con budget basso per 5 giorni e scala solo quella con costo per messaggio inferiore.</div>
+            <h4 style="margin:18px 0 8px;">Campagne salvate</h4>
+            <div id="ads-list" class="muted">Nessuna campagna salvata.</div>
+          </div>
         </div>
       </section>
 
       <!-- ASSISTENTE -->
       <section id="tab-assistant" class="hidden">
         <div class="card">
-          <div id="chat-box" class="variant-card" style="height:360px; overflow-y:auto;"></div>
+          <div id="chat-box" class="chat-box">
+            <div class="msg bot">Ciao! Sono JARVIS. Posso creare copy Ads, ottimizzare post, aggiornare le regole WhatsApp, pubblicare landing page, generare video MP4 o collegare Google Calendar.</div>
+          </div>
           <div style="display:flex; gap:8px;">
-            <input id="prompt-input" placeholder="Chiedi a JARVIS..." onkeydown="if(event.key==='Enter') sendMessage()" />
+            <button class="secondary" onclick="startVoice()">🎤</button>
+            <input id="prompt-input" placeholder="Chiedi qualcosa a JARVIS..." onkeydown="if(event.key==='Enter') sendMessage()" />
             <button onclick="sendMessage()">Invia</button>
           </div>
         </div>
@@ -409,54 +815,112 @@ Consulenza Express | Setup completo + attivazione canale | 59.00 |</textarea>
   <div id="qr-modal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h3 id="qr-modal-title" style="margin:0;">Collega WhatsApp</h3>
-      <p id="qr-modal-desc" class="muted"></p>
+      <p id="qr-modal-desc" class="muted" style="margin:8px 0 4px;"></p>
       <img id="qr-modal-img" class="hidden" alt="QR Code" />
-      <p id="qr-modal-status" style="color:var(--accent);"></p>
-      <button class="secondary small" onclick="closeQrModal()">Chiudi</button>
+      <p id="qr-modal-status" style="color:var(--accent); font-size:13.5px; min-height:20px;"></p>
+      <div style="display:flex; gap:10px; justify-content:center; margin-top:12px; flex-wrap:wrap;">
+        <button class="secondary small" onclick="closeQrModal()">Chiudi</button>
+        <button class="secondary small hidden" id="qr-logout-btn" onclick="logoutWhatsAppQR()">Scollega</button>
+      </div>
     </div>
   </div>
 
   <script>
-    // Sfondo 3D JARVIS
     (function init3D() {
       const canvas = document.getElementById('bg-3d');
       const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.setSize(window.innerWidth, window.innerHeight);
+
       const scene = new THREE.Scene();
       const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 100);
       camera.position.z = 8.5;
+
       const core = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(2.2, 1),
+        new THREE.IcosahedronGeometry(2.3, 1),
         new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: true, transparent: true, opacity: 0.22 })
       );
       core.position.set(2.8, 0.2, -1);
       scene.add(core);
+
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(3.4, 0.025, 16, 100),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.4 })
+      );
+      ring.rotation.x = Math.PI / 2.6;
+      ring.position.copy(core.position);
+      scene.add(ring);
+
+      const count = 420;
+      const positions = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 26;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 16;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 14 - 2;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.055, transparent: true, opacity: 0.55 }));
+      scene.add(particles);
+
+      let mouseX = 0, mouseY = 0;
+      window.addEventListener('mousemove', (e) => {
+        mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+        mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+      });
       window.addEventListener('resize', () => {
         camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
-      (function loop() {
-        requestAnimationFrame(loop);
+
+      function animate() {
+        requestAnimationFrame(animate);
         core.rotation.y += 0.0025;
         core.rotation.x += 0.0012;
+        ring.rotation.z -= 0.003;
+        particles.rotation.y += 0.0005;
+        camera.position.x += (mouseX * 0.6 - camera.position.x) * 0.03;
+        camera.position.y += (-mouseY * 0.4 - camera.position.y) * 0.03;
+        camera.lookAt(0, 0, 0);
         renderer.render(scene, camera);
-      })();
+      }
+      animate();
     })();
 
+    const EMAIL_PRESETS = {
+      gmail: 'imap.gmail.com:993 / smtp.gmail.com:465',
+      outlook: 'outlook.office365.com:993 / smtp.office365.com:587',
+      aruba: 'imaps.aruba.it:993 / smtps.aruba.it:465',
+      yahoo: 'imap.mail.yahoo.com:993 / smtp.mail.yahoo.com:465',
+      icloud: 'imap.mail.me.com:993 / smtp.mail.me.com:587',
+      libero: 'imapmail.libero.it:993 / smtp.libero.it:465',
+      virgilio: 'in.virgilio.it:993 / out.virgilio.it:465',
+      custom: ''
+    };
+
     const PLATFORMS = [
-      { id: 'whatsapp', name: 'WhatsApp Business', hasQr: true },
-      { id: 'email', name: 'Email' },
-      { id: 'instagram', name: 'Instagram DM' },
-      { id: 'facebook', name: 'Facebook Messenger' }
+      { id: 'whatsapp', name: 'WhatsApp Business', desc: 'Collegamento reale via QR code (ascolta anche i vocali).', hasQr: true },
+      { id: 'email', name: 'Email (Auto-risposta AI)', desc: 'Attiva per regole o collega un webhook/inoltro del tuo provider.' },
+      { id: 'instagram', name: 'Instagram DM', desc: 'Attiva per regole o collega tramite webhook esterno (OAuth non attivo).' },
+      { id: 'facebook', name: 'Facebook Messenger', desc: 'Attiva per regole o collega tramite webhook esterno (OAuth non attivo).' },
+      { id: 'tiktok', name: 'TikTok Business', desc: 'Attiva per regole o collega tramite webhook esterno.' },
+      { id: 'linkedin', name: 'LinkedIn', desc: 'Attiva per regole o collega tramite webhook esterno.' }
     ];
 
     let sb, sessionToken = null, currentUserId = null, history = [], qrPollTimer = null;
-    let state = { channels: [], rules: [] };
+    let state = { channels: [], rules: [], ads: [] };
     let userSites = [];
-    let currentTemplate = 'ecommerce';
-    let uploadedGalleryUrls = [];
+    let lastLiveSiteUrl = '';
+    let lastOptimizedVariants = {};
+    let studioQueue = [];
+    let studioUploadedMediaDataUrl = null;
+    let studioUploadedMediaType = null;
+
+    let vidImages = [];
+    let lastGeneratedVideoUrl = null;
+    let enhImg = null;
+    let lastGeneratedAiImageUrl = null;
 
     async function init() {
       try {
@@ -464,9 +928,8 @@ Consulenza Express | Setup completo + attivazione canale | 59.00 |</textarea>
         sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
         const { data: { session } } = await sb.auth.getSession();
         if (session) onAuthenticated(session);
-      } catch {
-        updateSitePreview();
-        updateDomainHints();
+      } catch (e) {
+        console.warn('Modalità preview locale.');
       }
     }
 
@@ -474,7 +937,7 @@ Consulenza Express | Setup completo + attivazione canale | 59.00 |</textarea>
       const email = document.getElementById('email').value;
       const password = document.getElementById('password').value;
       const { error } = await sb.auth.signUp({ email, password });
-      document.getElementById('auth-msg').innerText = error ? error.message : 'Account creato! Ora accedi.';
+      document.getElementById('auth-msg').innerText = error ? error.message : 'Account creato! Ora clicca Accedi.';
     }
 
     async function login() {
@@ -485,7 +948,10 @@ Consulenza Express | Setup completo + attivazione canale | 59.00 |</textarea>
       onAuthenticated(data.session);
     }
 
-    async function logout() { await sb.auth.signOut(); location.reload(); }
+    async function logout() {
+      await sb.auth.signOut();
+      location.reload();
+    }
 
     async function onAuthenticated(session) {
       sessionToken = session.access_token;
@@ -497,454 +963,1230 @@ Consulenza Express | Setup completo + attivazione canale | 59.00 |</textarea>
     }
 
     function showTab(tab, btn) {
-      ['dashboard','sites','channels','rules','assistant'].forEach(t => {
+      ['dashboard','channels','sites','studio','creative','broadcast','rules','ads','assistant'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
       });
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
-      if (tab === 'sites') { updateSitePreview(); updateDomainHints(); }
+      if (tab === 'sites') updateSitePreview();
+    }
+
+    function showCreativeSubtab(sub, btn) {
+      ['video', 'enhance', 'generate'].forEach(s => {
+        document.getElementById('creative-' + s).classList.toggle('hidden', s !== sub);
+      });
+      document.querySelectorAll('#tab-creative .subtab-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
     }
 
     async function refreshAll() {
       const headers = { Authorization: `Bearer ${sessionToken}` };
       const [me, smm] = await Promise.all([
         fetch('/api/me', { headers }).then(r => r.json()).catch(() => ({})),
-        fetch('/api/smm/state', { headers }).then(r => r.json()).catch(() => ({ channels: [], rules: [] }))
+        fetch('/api/smm/state', { headers }).then(r => r.json()).catch(() => ({ channels: [], rules: [], ads: [] }))
       ]);
+
       if (me.profile) {
         document.getElementById('credits-badge').textContent = `Crediti: ${me.profile.credits}`;
         document.getElementById('plan-badge').textContent = `Piano: ${(me.profile.plan || 'free').toUpperCase()}`;
       }
       userSites = Array.isArray(me.sites) ? me.sites : [];
       state = smm;
-      document.getElementById('kpi-channels').textContent = (state.channels || []).filter(c => c.active).length;
-      document.getElementById('kpi-rules').textContent = (state.rules || []).length;
-      document.getElementById('kpi-sites').textContent = userSites.length;
+      renderDashboard();
       renderChannels();
       renderSitesList();
       loadRuleIntoEditor();
-      updateSitePreview();
-      updateDomainHints();
+      renderAds();
+      updateBroadcastPreview();
     }
 
-    function selectTemplate(tpl) {
-      currentTemplate = tpl;
-      ['ecommerce','3d','editorial','booking'].forEach(id => {
-        document.getElementById('tpl-' + id)?.classList.toggle('active', id === tpl);
+    function renderDashboard() {
+      document.getElementById('kpi-channels').textContent = state.channels.filter(c => c.active).length;
+      document.getElementById('kpi-rules').textContent = state.rules.length;
+      document.getElementById('kpi-sites').textContent = userSites.length;
+      document.getElementById('kpi-posts').textContent = studioQueue.length;
+      const list = document.getElementById('dashboard-channels-list');
+      if (!state.channels.length) {
+        list.innerHTML = 'Nessun canale attivo. Usa <strong>Collega WhatsApp con QR Code Reale</strong> per iniziare.';
+        return;
+      }
+      list.innerHTML = state.channels.map(c =>
+        `<div style="margin-bottom:8px;"><strong>${c.account_label || c.platform.toUpperCase()}</strong> — ${c.active ? '🟢 Attivo' : '⚪ Disattivo'}</div>`
+      ).join('');
+    }
+
+    function renderChannels() {
+      document.getElementById('channels-grid').innerHTML = PLATFORMS.map(p => {
+        const existing = state.channels.find(c => c.platform === p.id);
+        const webhook = `${window.location.origin}/api/${p.id}/webhook/${currentUserId}`;
+        const isActive = Boolean(existing?.active);
+        const savedProvider = existing?.credentials?.provider || '';
+        const savedHost = existing?.credentials?.host || '';
+
+        return `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <strong>${p.name}</strong>
+              <span class="pill ${isActive ? 'ok' : ''}">${isActive ? 'Collegato' : 'Da collegare'}</span>
+            </div>
+            <p class="muted">${p.desc}</p>
+
+            <div class="btn-row">
+              ${p.hasQr ? `<button class="cyan small" onclick="openWhatsAppQR()">📷 QR Code Reale</button>` : ''}
+              <button class="small" onclick="toggleChannel('${p.id}', ${!isActive})">${isActive ? 'Disattiva' : 'Attiva per regole'}</button>
+              <button class="secondary small" onclick="copyWebhook('${webhook}', 'st-${p.id}')">📋 Copia Webhook</button>
+            </div>
+
+            <div class="webhook-box">Webhook: ${webhook}</div>
+            <div id="st-${p.id}" class="muted" style="margin-top:6px;"></div>
+
+            <button class="link-btn" type="button" onclick="toggleAdv('${p.id}')">Impostazioni avanzate (opzionale)</button>
+            <div id="adv-${p.id}" class="adv-panel hidden">
+              ${p.id === 'email' ? `
+                <label>Provider email</label>
+                <select id="email-preset-${p.id}" onchange="syncHost('${p.id}')">
+                  <option value="">-- Seleziona --</option>
+                  <option value="gmail" ${savedProvider === 'gmail' ? 'selected' : ''}>Gmail / Google Workspace</option>
+                  <option value="outlook" ${savedProvider === 'outlook' ? 'selected' : ''}>Outlook / Hotmail</option>
+                  <option value="aruba" ${savedProvider === 'aruba' ? 'selected' : ''}>Aruba Mail</option>
+                  <option value="yahoo" ${savedProvider === 'yahoo' ? 'selected' : ''}>Yahoo Mail</option>
+                  <option value="icloud" ${savedProvider === 'icloud' ? 'selected' : ''}>iCloud Mail</option>
+                  <option value="libero" ${savedProvider === 'libero' ? 'selected' : ''}>Libero Mail</option>
+                  <option value="virgilio" ${savedProvider === 'virgilio' ? 'selected' : ''}>Virgilio Mail</option>
+                  <option value="custom" ${savedProvider === 'custom' ? 'selected' : ''}>Personalizzato</option>
+                </select>
+                <label>Host IMAP/SMTP</label>
+                <input id="host-${p.id}" value="${savedHost}" placeholder="imap.esempio.it / smtp.esempio.it" />
+              ` : ''}
+              <label>ID / Account</label>
+              <input id="cred-${p.id}" value="${existing?.credentials?.primary_id || ''}" placeholder="Opzionale" />
+              <label>Token / Password app</label>
+              <input id="tok-${p.id}" type="password" value="${existing?.credentials?.access_token || ''}" placeholder="Opzionale" />
+              <button class="secondary small" style="margin-top:10px;" onclick="saveChannelAdvanced('${p.id}')">Salva avanzate</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function toggleAdv(platform) { document.getElementById(`adv-${platform}`)?.classList.toggle('hidden'); }
+    function syncHost(platform) {
+      const preset = document.getElementById(`email-preset-${platform}`)?.value || '';
+      const hostEl = document.getElementById(`host-${platform}`);
+      if (hostEl && preset !== 'custom') hostEl.value = EMAIL_PRESETS[preset] || '';
+    }
+    function copyWebhook(url, statusId) {
+      navigator.clipboard?.writeText(url);
+      const el = document.getElementById(statusId);
+      if (el) el.textContent = 'Webhook copiato.';
+    }
+
+    async function toggleChannel(platform, nextActive) {
+      const existing = state.channels.find(c => c.platform === platform);
+      const res = await fetch('/api/smm/channels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({
+          platform,
+          account_label: existing?.account_label || platform.toUpperCase(),
+          credentials: existing?.credentials || { mode: 'rules_only' },
+          active: nextActive
+        })
       });
-      updateSitePreview();
+      const el = document.getElementById(`st-${platform}`);
+      if (el) el.textContent = res.ok ? (nextActive ? 'Attivato per le regole.' : 'Disattivato.') : 'Errore salvataggio.';
+      await refreshAll();
     }
 
-    function loadSitePreset(type) {
-      if (type === '3d') {
-        selectTemplate('3d');
-        document.getElementById('site-accent').value = '#38bdf8';
-        document.getElementById('site-accent-hex').value = '#38bdf8';
-        document.getElementById('site-title').value = 'Flagship 3D: esplora il prodotto e ordina su WhatsApp.';
-      } else {
-        selectTemplate('ecommerce');
-        document.getElementById('site-accent').value = '#f59e0b';
-        document.getElementById('site-accent-hex').value = '#f59e0b';
-        document.getElementById('site-title').value = 'Catalogo diretto con carrello e ordine su WhatsApp.';
-      }
-      updateSitePreview();
+    async function saveChannelAdvanced(platform) {
+      const existing = state.channels.find(c => c.platform === platform);
+      const primary_id = document.getElementById(`cred-${platform}`)?.value.trim() || '';
+      const access_token = document.getElementById(`tok-${platform}`)?.value.trim() || '';
+      const provider = document.getElementById(`email-preset-${platform}`)?.value || existing?.credentials?.provider || '';
+      const host = document.getElementById(`host-${platform}`)?.value.trim() || existing?.credentials?.host || '';
+
+      const res = await fetch('/api/smm/channels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({
+          platform,
+          account_label: primary_id || existing?.account_label || platform.toUpperCase(),
+          credentials: { ...(existing?.credentials || {}), primary_id, access_token, provider, host, phone_number_id: primary_id },
+          active: true
+        })
+      });
+      const el = document.getElementById(`st-${platform}`);
+      if (el) el.textContent = res.ok ? 'Impostazioni salvate.' : 'Errore salvataggio.';
+      await refreshAll();
     }
 
-    function syncColorFromPicker() {
-      document.getElementById('site-accent-hex').value = document.getElementById('site-accent').value;
-      updateSitePreview();
-    }
-    function syncColorFromText() {
-      const v = document.getElementById('site-accent-hex').value.trim();
-      if (/^#[0-9a-fA-F]{6}$/.test(v)) document.getElementById('site-accent').value = v;
-      updateSitePreview();
-    }
-
-    // Upload logo & gallery su Supabase Storage (bucket pubblico: site-assets)
-    async function uploadAsset(kind, event) {
-      const files = Array.from(event.target.files || []);
-      if (!files.length) return;
-      const status = document.getElementById('site-status');
-      const slug = (document.getElementById('site-slug').value || 'sito').toLowerCase().replace(/[^a-z0-9-]/g, '-');
-
-      for (const file of files) {
-        if (file.size > 4 * 1024 * 1024) {
-          status.textContent = `File ${file.name} troppo grande (max 4MB).`;
-          continue;
-        }
-        status.textContent = `Caricamento ${file.name} su Storage...`;
-
-        // Prova endpoint autenticato su server.js; fallback diretto Supabase Storage se configurato
-        let publicUrl = '';
-        if (sessionToken) {
-          const fd = new FormData();
-          fd.append('file', file);
-          fd.append('slug', slug);
-          fd.append('kind', kind);
-          const r = await fetch('/api/smm/assets/upload', {
-            method: 'POST',
-            headers: { Authorization: `Bearer ${sessionToken}` },
-            body: fd
-          }).catch(() => null);
-          if (r && r.ok) {
-            const j = await r.json();
-            publicUrl = j.url || '';
-          }
-        }
-        if (!publicUrl && sb && currentUserId) {
-          const ext = (file.name.split('.').pop() || 'png').toLowerCase();
-          const objectPath = `${currentUserId}/${slug}/${kind}-${Date.now()}.${ext}`;
-          const { error } = await sb.storage.from('site-assets').upload(objectPath, file, { upsert: true });
-          if (!error) {
-            const { data } = sb.storage.from('site-assets').getPublicUrl(objectPath);
-            publicUrl = data?.publicUrl || '';
-          }
-        }
-        if (!publicUrl) {
-          status.textContent = 'Configura POST /api/smm/assets/upload o il bucket pubblico site-assets su Supabase.';
-          return;
-        }
-
-        if (kind === 'logo') {
-          document.getElementById('site-logo-url').value = publicUrl;
-        } else {
-          uploadedGalleryUrls.push(publicUrl);
-          // Aggiunge la foto alla prima riga del catalogo senza URL
-          const lines = document.getElementById('site-items').value.split('\n').filter(Boolean);
-          const idx = lines.findIndex(l => l.split('|').length < 4 || !l.split('|')[3]?.trim());
-          if (idx >= 0) {
-            const parts = lines[idx].split('|').map(x => x.trim());
-            while (parts.length < 3) parts.push('');
-            parts[3] = publicUrl;
-            lines[idx] = parts.join(' | ');
-            document.getElementById('site-items').value = lines.join('\n');
-          }
-        }
-      }
-
-      renderAssetsStrip();
-      updateSitePreview();
-      status.textContent = 'Asset salvati su Storage (URL pubblici collegati).';
-    }
-
-    function renderAssetsStrip() {
-      const strip = document.getElementById('uploaded-assets-strip');
-      const logo = document.getElementById('site-logo-url').value.trim();
-      const chips = [];
-      if (logo) chips.push(`<div class="asset-chip"><img src="${escapeHtml(logo)}" alt="logo" /><span>Logo</span></div>`);
-      uploadedGalleryUrls.forEach((u, i) => chips.push(`<div class="asset-chip"><img src="${escapeHtml(u)}" alt="foto" /><span>Foto ${i + 1}</span></div>`));
-      strip.innerHTML = chips.join('');
-    }
-
+    // =====================================
+    // MINI-SITI & LANDING WHATSAPP
+    // =====================================
     function escapeHtml(s) {
-      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      return String(s || '').replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"');
     }
 
-    function parseItems() {
+    function parseSiteItems() {
       return document.getElementById('site-items').value
-        .split('\n').map(l => l.trim()).filter(Boolean)
+        .split('\n')
+        .map(line => line.trim())
+        .filter(Boolean)
         .map((line, i) => {
           const [name = 'Prodotto', desc = '', priceRaw = '0', img = ''] = line.split('|').map(x => x.trim());
-          return { id: i, name, desc, price: parseFloat(priceRaw.replace(',', '.')) || 0, img };
+          const price = parseFloat(priceRaw.replace(',', '.')) || 0;
+          return { id: i, name, desc, price, img };
         });
     }
 
-    function buildSiteConfigJSON() {
-      return {
-        template: currentTemplate,
-        brand: document.getElementById('site-brand').value.trim() || 'Brand',
-        slug: (document.getElementById('site-slug').value || 'sito').toLowerCase().replace(/[^a-z0-9-]/g, '-'),
-        whatsapp: document.getElementById('site-wa').value.replace(/\D/g, '') || '393331234567',
-        accent: document.getElementById('site-accent').value || '#f59e0b',
-        logo_url: document.getElementById('site-logo-url').value.trim(),
-        title: document.getElementById('site-title').value.trim(),
-        subtitle: document.getElementById('site-subtitle').value.trim(),
-        custom_domain: document.getElementById('site-custom-domain').value.trim().toLowerCase(),
-        items: parseItems()
-      };
-    }
-
-    // Autogenerazione assistita (JSON strutturato + slot WhatsApp/asset bloccati)
-    async function autoGenerateSiteJSON() {
-      const cfg = buildSiteConfigJSON();
-      const status = document.getElementById('site-status');
-      status.textContent = 'Autogenerazione JSON in corso...';
-      try {
-        const res = await fetch('/api/smm/sites/generate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
-          body: JSON.stringify({ template: cfg.template, brand: cfg.brand, prompt: cfg.subtitle })
-        });
-        if (!res.ok) throw new Error('fallback');
-        const data = await res.json();
-        if (data.title) document.getElementById('site-title').value = data.title;
-        if (data.subtitle) document.getElementById('site-subtitle').value = data.subtitle;
-        if (Array.isArray(data.items) && data.items.length) {
-          document.getElementById('site-items').value = data.items
-            .map(it => `${it.name} | ${it.desc} | ${Number(it.price || 0).toFixed(2)} | ${it.img || ''}`)
-            .join('\n');
-        }
-        status.textContent = 'Contenuti rigenerati (WhatsApp e logo mantenuti).';
-      } catch {
-        const copyMap = {
-          ecommerce: ['Catalogo diretto con spedizione lampo e ordine su WhatsApp.', 'Scegli varianti e quantità: inviamo conferma in chat in pochi secondi.'],
-          '3d': ['Esperienza 3D interattiva con accesso diretto al catalogo.', 'Ruota la scena, ispeziona i dettagli e prenota in un click.'],
-          editorial: ['Edizioni curate nei minimi dettagli, senza compromessi.', 'Storia, materiali selezionati e richiesta privata su WhatsApp.'],
-          booking: ['Pacchetti chiari, orari trasparenti e conferma immediata.', 'Blocca il tuo slot in chat senza moduli infiniti.']
-        };
-        const [t, s] = copyMap[cfg.template] || copyMap.ecommerce;
-        document.getElementById('site-title').value = t;
-        document.getElementById('site-subtitle').value = s;
-        status.textContent = 'Bozza AI locale applicata (collegando /api/smm/sites/generate userà Groq).';
-      }
-      updateSitePreview();
+    function getThemePalette(theme, accent) {
+      if (theme === 'minimal') return { bg: '#f8fafc', surface: '#ffffff', text: '#0f172a', muted: '#475569', border: 'rgba(15,23,42,.10)', accentText: '#09090b' };
+      if (theme === 'food') return { bg: '#16110d', surface: '#221a14', text: '#fdf6ef', muted: '#d6c3b2', border: 'rgba(245,158,11,.22)', accentText: '#140c06' };
+      if (theme === 'neon') return { bg: '#050816', surface: '#0b1228', text: '#eef2ff', muted: '#94a3b8', border: 'rgba(56,189,248,.28)', accentText: '#041018' };
+      return { bg: '#090b10', surface: '#121722', text: '#f8fafc', muted: '#9aa4b2', border: 'rgba(245,158,11,.26)', accentText: '#09090b' };
     }
 
     function buildLandingHtml() {
-      const cfg = buildSiteConfigJSON();
-      const isLight = cfg.template === 'editorial';
-      const bg = isLight ? '#f7f5f0' : '#080b12';
-      const surface = isLight ? '#ffffff' : '#121826';
-      const text = isLight ? '#141414' : '#f8fafc';
-      const muted = isLight ? '#52525b' : '#94a3b8';
-      const has3D = cfg.template === '3d';
-      const showCart = cfg.template === 'ecommerce' || cfg.template === '3d';
+      const brand = escapeHtml(document.getElementById('site-brand').value.trim() || 'La Tua Attività');
+      const wa = document.getElementById('site-wa').value.replace(/\D/g, '') || '393331234567';
+      const theme = document.getElementById('site-theme').value;
+      const accent = document.getElementById('site-accent').value || '#f59e0b';
+      const cta = escapeHtml(document.getElementById('site-cta').value.trim() || 'Ordina su WhatsApp');
+      const badge = escapeHtml(document.getElementById('site-badge').value.trim());
+      const title = escapeHtml(document.getElementById('site-title').value.trim());
+      const subtitle = escapeHtml(document.getElementById('site-subtitle').value.trim());
+      const heroImg = document.getElementById('site-hero-img').value.trim();
+      const footer = escapeHtml(document.getElementById('site-footer').value.trim());
+      const enableCart = document.getElementById('site-enable-cart').checked;
+      const items = parseSiteItems();
+      const p = getThemePalette(theme, accent);
 
-      const cards = cfg.items.map(it => {
-        const img = it.img && /^https?:\/\//i.test(it.img)
+      const cardsHtml = items.map(it => {
+        const imgBlock = it.img && /^https?:\/\//i.test(it.img)
           ? `<img src="${escapeHtml(it.img)}" alt="${escapeHtml(it.name)}" style="width:100%;height:170px;object-fit:cover;border-radius:12px;margin-bottom:12px;">`
           : '';
-        const btn = showCart
-          ? `<button class="add" onclick="addItem(${it.id})">+ Aggiungi al carrello</button>`
-          : `<a class="add" style="display:block;text-align:center;text-decoration:none" target="_blank" href="https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent('Ciao ' + cfg.brand + ', vorrei info su: ' + it.name)}">Richiedi su WhatsApp</a>`;
-        return `<div class="card">
-          ${img}
-          <div class="row"><h3>${escapeHtml(it.name)}</h3><strong>€${it.price.toFixed(2)}</strong></div>
-          <p>${escapeHtml(it.desc)}</p>
-          ${btn}
-        </div>`;
+        const actionBtn = enableCart
+          ? `<button type="button" class="add-btn" onclick="addItem(${it.id})">+ Aggiungi</button>`
+          : `<a class="add-btn" style="text-decoration:none;text-align:center;" target="_blank" href="https://wa.me/${wa}?text=${encodeURIComponent(`Ciao ${brand}, vorrei ordinare: ${it.name} (€${it.price.toFixed(2)})`)}">Ordina su WA</a>`;
+        return `
+          <div class="item">
+            ${imgBlock}
+            <div class="item-top">
+              <h3>${escapeHtml(it.name)}</h3>
+              <span class="price">€${it.price.toFixed(2)}</span>
+            </div>
+            <p>${escapeHtml(it.desc)}</p>
+            ${actionBtn}
+          </div>`;
       }).join('');
-
-      const logoHtml = cfg.logo_url && /^https?:\/\//i.test(cfg.logo_url)
-        ? `<img src="${escapeHtml(cfg.logo_url)}" alt="logo" style="height:36px;width:auto;border-radius:8px;object-fit:contain;">`
-        : '';
 
       return `<!DOCTYPE html>
 <html lang="it">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escapeHtml(cfg.brand)}</title>
-${has3D ? '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>' : ''}
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${brand} — Ordina su WhatsApp</title>
+<meta name="description" content="${subtitle}">
 <style>
-  *{box-sizing:border-box;font-family:Inter,system-ui,sans-serif}
-  body{margin:0;background:${bg};color:${text};padding-bottom:92px}
-  .wrap{max-width:1020px;margin:0 auto;padding:22px 18px}
-  header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}
-  .hero{position:relative;background:${surface};border:1px solid ${cfg.accent}44;border-radius:24px;padding:30px 24px;overflow:hidden;margin-bottom:24px}
-  .hero h1{margin:0 0 10px;font-size:clamp(28px,5vw,44px);line-height:1.1;position:relative;z-index:2}
-  .hero p{margin:0 0 18px;color:${muted};max-width:620px;position:relative;z-index:2}
-  .cta{display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:12px;background:${cfg.accent};color:#09090b;font-weight:800;text-decoration:none;border:none;cursor:pointer;position:relative;z-index:2}
-  #scene3d{position:absolute;right:-30px;top:0;width:340px;height:100%;opacity:.85;pointer-events:none}
+  *{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,sans-serif}
+  body{margin:0;background:${p.bg};color:${p.text};padding-bottom:96px;line-height:1.5}
+  .wrap{max-width:980px;margin:0 auto;padding:22px 18px}
+  header{display:flex;justify-content:space-between;align-items:center;padding:8px 0 22px;gap:12px}
+  .brand{font-weight:800;font-size:20px;letter-spacing:.4px}
+  .badge{display:inline-block;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;background:${accent}22;color:${accent};border:1px solid ${accent}55}
+  .hero{background:${p.surface};border:1px solid ${p.border};border-radius:22px;padding:28px 24px;margin-bottom:24px;overflow:hidden}
+  .hero h1{margin:12px 0 10px;font-size:clamp(28px,5vw,44px);line-height:1.12}
+  .hero p{margin:0 0 18px;color:${p.muted};font-size:16px;max-width:640px}
+  .hero-img{width:100%;max-height:320px;object-fit:cover;border-radius:16px;margin-top:18px}
+  .cta{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 22px;border-radius:12px;background:${accent};color:${p.accentText};font-weight:800;font-size:15px;text-decoration:none;border:none;cursor:pointer}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-  .card{background:${surface};border:1px solid ${cfg.accent}28;border-radius:18px;padding:18px;display:flex;flex-direction:column}
-  .row{display:flex;justify-content:space-between;gap:10px}
-  .card h3{margin:0;font-size:17px}
-  .card p{color:${muted};font-size:14px;flex:1}
-  .add{width:100%;padding:11px;border-radius:10px;border:1px solid ${cfg.accent}66;background:${cfg.accent}18;color:${isLight ? '#111' : cfg.accent};font-weight:700;cursor:pointer}
-  .sticky{position:fixed;left:0;right:0;bottom:0;background:${surface}ee;backdrop-filter:blur(12px);border-top:1px solid ${cfg.accent}33;padding:12px 18px}
-  .sticky-in{max-width:1020px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}
+  .item{background:${p.surface};border:1px solid ${p.border};border-radius:16px;padding:18px;display:flex;flex-direction:column}
+  .item-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .item h3{margin:0;font-size:17px}
+  .price{font-weight:800;color:${accent};white-space:nowrap}
+  .item p{margin:8px 0 16px;color:${p.muted};font-size:14px;flex:1}
+  .add-btn{width:100%;padding:11px;border-radius:10px;border:1px solid ${accent}66;background:${accent}18;color:${accent};font-weight:700;cursor:pointer}
+  .add-btn:hover{background:${accent};color:${p.accentText}}
+  footer{margin-top:28px;text-align:center;color:${p.muted};font-size:13px}
+  .sticky{position:fixed;left:0;right:0;bottom:0;background:${p.surface}ee;backdrop-filter:blur(14px);border-top:1px solid ${p.border};padding:12px 18px;display:flex;justify-content:center}
+  .sticky-in{width:100%;max-width:980px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .cart-info{font-size:14px;font-weight:700}
+  .cart-info small{display:block;font-weight:500;color:${p.muted}}
 </style>
 </head>
 <body>
   <div class="wrap">
     <header>
-      <div class="brand">${logoHtml}<span>${escapeHtml(cfg.brand)}</span></div>
-      <a class="cta" target="_blank" href="https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent('Ciao ' + cfg.brand)}">WhatsApp</a>
+      <div class="brand">${brand}</div>
+      <a class="cta" style="padding:9px 14px;font-size:13px;" target="_blank" href="https://wa.me/${wa}?text=${encodeURIComponent(`Ciao ${brand}, vorrei info!`)}">WhatsApp</a>
     </header>
     <section class="hero">
-      ${has3D ? '<canvas id="scene3d"></canvas>' : ''}
-      <h1>${escapeHtml(cfg.title)}</h1>
-      <p>${escapeHtml(cfg.subtitle)}</p>
-      <a class="cta" target="_blank" href="https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent('Ciao ' + cfg.brand + ', vorrei ordinare!')}">Ordina su WhatsApp</a>
+      ${badge ? `<span class="badge">${badge}</span>` : ''}
+      <h1>${title}</h1>
+      <p>${subtitle}</p>
+      <a class="cta" target="_blank" href="https://wa.me/${wa}?text=${encodeURIComponent(`Ciao ${brand}, vorrei fare un ordine!`)}">💬 ${cta}</a>
+      ${heroImg && /^https?:\/\//i.test(heroImg) ? `<img class="hero-img" src="${escapeHtml(heroImg)}" alt="${brand}">` : ''}
     </section>
-    <section class="grid">${cards}</section>
+    <h2 style="margin:0 0 14px;font-size:21px;">Menu & Offerte</h2>
+    <section class="grid">${cardsHtml}</section>
+    <footer>${footer}</footer>
   </div>
-  ${showCart ? `
-  <div class="sticky"><div class="sticky-in">
-    <div><strong id="c-count">0 articoli</strong> · <span id="c-total">€0.00</span></div>
-    <button class="cta" onclick="sendOrder()">Invia ordine WhatsApp →</button>
-  </div></div>
+  ${enableCart ? `
+  <div class="sticky">
+    <div class="sticky-in">
+      <div class="cart-info"><span id="c-count">0 articoli</span><small id="c-total">Totale: €0.00</small></div>
+      <button class="cta" type="button" onclick="sendOrder()">Ordina su WhatsApp →</button>
+    </div>
+  </div>
   <script>
-    const ITEMS=${JSON.stringify(cfg.items.map(i=>({id:i.id,name:i.name,price:i.price})))};
-    const WA=${JSON.stringify(cfg.whatsapp)}; const BRAND=${JSON.stringify(cfg.brand)};
-    const cart={};
+    const ITEMS = ${JSON.stringify(items.map(i => ({ id: i.id, name: i.name, price: i.price })))};
+    const WA = ${JSON.stringify(wa)};
+    const BRAND = ${JSON.stringify(brand)};
+    const cart = {};
     function addItem(id){
-      cart[id]=(cart[id]||0)+1;
-      let n=0,t=0;
-      for(const k in cart){const it=ITEMS.find(x=>x.id==k);if(it){n+=cart[k];t+=it.price*cart[k];}}
-      document.getElementById('c-count').textContent=n+' articoli';
-      document.getElementById('c-total').textContent='€'+t.toFixed(2);
+      cart[id] = (cart[id] || 0) + 1;
+      let count = 0, total = 0;
+      for (const k in cart){ const it = ITEMS.find(x => x.id == k); if (it){ count += cart[k]; total += it.price * cart[k]; } }
+      document.getElementById('c-count').textContent = count + (count === 1 ? ' articolo' : ' articoli');
+      document.getElementById('c-total').textContent = 'Totale: €' + total.toFixed(2);
     }
     function sendOrder(){
-      const lines=[]; let t=0;
-      for(const k in cart){const it=ITEMS.find(x=>x.id==k);if(it){lines.push('- '+cart[k]+'x '+it.name+' (€'+(it.price*cart[k]).toFixed(2)+')');t+=it.price*cart[k];}}
-      const msg=lines.length?('Ciao '+BRAND+'! Ordine:\\n'+lines.join('\\n')+'\\nTotale: €'+t.toFixed(2)):('Ciao '+BRAND+'!');
-      window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(msg),'_blank');
+      const lines = [];
+      let total = 0;
+      for (const k in cart){
+        const it = ITEMS.find(x => x.id == k);
+        if (it){ lines.push('- ' + cart[k] + 'x ' + it.name + ' (€' + (it.price * cart[k]).toFixed(2) + ')'); total += it.price * cart[k]; }
+      }
+      const msg = lines.length
+        ? 'Ciao ' + BRAND + '! Vorrei ordinare:\\n' + lines.join('\\n') + '\\nTotale stimato: €' + total.toFixed(2)
+        : 'Ciao ' + BRAND + '! Vorrei fare un ordine o ricevere informazioni.';
+      window.open('https://wa.me/' + WA + '?text=' + encodeURIComponent(msg), '_blank');
     }
   <\/script>` : ''}
-  ${has3D ? `<script>
-    if(window.THREE){
-      const c=document.getElementById('scene3d');
-      const r=new THREE.WebGLRenderer({canvas:c,alpha:true,antialias:true});
-      r.setSize(340,260);
-      const s=new THREE.Scene(), cam=new THREE.PerspectiveCamera(45,340/260,0.1,50); cam.position.z=4;
-      const m=new THREE.Mesh(new THREE.TorusKnotGeometry(1,0.32,90,16),new THREE.MeshNormalMaterial({wireframe:true}));
-      s.add(m);
-      (function a(){requestAnimationFrame(a);m.rotation.y+=0.012;m.rotation.x+=0.006;r.render(s,cam);})();
-    }
-  <\/script>` : ''}
-</body></html>`;
+</body>
+</html>`;
     }
 
     function updateSitePreview() {
-      const f = document.getElementById('site-preview-frame');
-      if (f) f.srcdoc = buildLandingHtml();
+      const frame = document.getElementById('site-preview-frame');
+      if (frame) frame.srcdoc = buildLandingHtml();
     }
 
     function setSitePreviewMode(mode) {
       document.getElementById('site-preview-frame')?.classList.toggle('mobile', mode === 'mobile');
     }
 
-    function updateDomainHints() {
-      const dom = (document.getElementById('site-custom-domain').value || 'shop.brand.it').trim().toLowerCase();
-      const parts = dom.split('.');
-      document.getElementById('dns-host-label').textContent = parts.length > 2 ? parts[0] : '@';
-      document.getElementById('dns-target-label').textContent = window.location.hostname || 'tuodominio.com';
+    function loadSiteExample(type) {
+      if (type === 'food') {
+        document.getElementById('site-brand').value = 'La Bottega del Gusto';
+        document.getElementById('site-slug').value = 'bottega-del-gusto';
+        document.getElementById('site-theme').value = 'food';
+        document.getElementById('site-accent').value = '#f59e0b';
+        document.getElementById('site-badge').value = 'Fresco ogni giorno · Ordina in 10s';
+        document.getElementById('site-title').value = 'Dolci e gelati artigianali, pronti da ritirare.';
+        document.getElementById('site-subtitle').value = 'Seleziona i prodotti e invia il riepilogo su WhatsApp: ti confermiamo subito l’orario.';
+        document.getElementById('site-items').value = 'Vaschetta Gelato 1 kg | Fino a 4 gusti artigianali a scelta | 24.00 |\nCrostata Classica | Burro di centrifuga e confettura naturale | 19.00 |\nBox 6 Bignè | Ripieni di crema fresca al momento | 15.00 |';
+      } else if (type === 'beauty') {
+        document.getElementById('site-brand').value = 'Atelier Bellezza';
+        document.getElementById('site-slug').value = 'atelier-bellezza';
+        document.getElementById('site-theme').value = 'minimal';
+        document.getElementById('site-accent').value = '#d97706';
+        document.getElementById('site-badge').value = 'Promo Weekend -20%';
+        document.getElementById('site-title').value = 'Prenota il tuo trattamento senza attese.';
+        document.getElementById('site-subtitle').value = 'Scegli i servizi desiderati e chiedi disponibilità direttamente su WhatsApp.';
+        document.getElementById('site-items').value = 'Pulizia Viso Deep Glow | Durata 60 min · Trattamento rigenerante | 49.00 |\nMassaggio Rilassante | Durata 50 min · Oli essenziali naturali | 55.00 |\nPacchetto Sposa / Evento | Prova + trattamento completo | 120.00 |';
+      } else {
+        document.getElementById('site-brand').value = 'Artsoftware2022';
+        document.getElementById('site-slug').value = 'vocalis-pro-landing';
+        document.getElementById('site-theme').value = 'neon';
+        document.getElementById('site-accent').value = '#38bdf8';
+        document.getElementById('site-badge').value = 'Setup in 24h · Zero pensieri';
+        document.getElementById('site-title').value = 'Automatizza le risposte WhatsApp della tua attività.';
+        document.getElementById('site-subtitle').value = 'Risposte AI anche ai vocali, rubrica salvata e broadcast mirati con un solo pannello.';
+        document.getElementById('site-items').value = 'Piano Starter | 1 numero WhatsApp + regole AI base | 49.00 |\nPiano Growth | WhatsApp + vocali + rubrica + broadcast | 99.00 |\nSetup Dedicato | Configurazione completa chiavi in mano | 190.00 |';
+      }
+      updateSitePreview();
     }
 
     function downloadLandingHtml() {
-      const cfg = buildSiteConfigJSON();
-      const blob = new Blob([buildLandingHtml()], { type: 'text/html;charset=utf-8' });
+      const html = buildLandingHtml();
+      const slug = (document.getElementById('site-slug').value || 'mini-sito').toLowerCase().replace(/[^a-z0-9-]/g, '-');
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `${cfg.slug}.html`;
+      a.download = `${slug}.html`;
       a.click();
     }
 
     function copyLandingHtml() {
       navigator.clipboard?.writeText(buildLandingHtml());
-      document.getElementById('site-status').textContent = 'HTML copiato.';
+      document.getElementById('site-status').textContent = 'Codice HTML copiato negli appunti.';
     }
 
-    async function saveAndPublishSite() {
-      const cfg = buildSiteConfigJSON();
-      const html = buildLandingHtml();
+    async function publishLandingSite() {
       const status = document.getElementById('site-status');
-      status.textContent = 'Salvataggio su Supabase...';
+      const slug = (document.getElementById('site-slug').value || 'mini-sito').toLowerCase().replace(/[^a-z0-9-]/g, '-');
+      const html = buildLandingHtml();
+      status.textContent = 'Pubblicazione online tramite JARVIS in corso...';
 
-      const res = await fetch('/api/smm/sites', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
-        body: JSON.stringify({
-          slug: cfg.slug,
-          template_type: cfg.template,
-          custom_domain: cfg.custom_domain || null,
-          config_json: cfg,
-          html_code: html
-        })
-      }).catch(() => null);
-
-      if (res && res.ok) {
-        const liveUrl = `${window.location.origin}/s/${cfg.slug}`;
-        document.getElementById('site-live-box').classList.remove('hidden');
-        const link = document.getElementById('site-live-link');
-        link.href = liveUrl; link.textContent = liveUrl;
-        const domRow = document.getElementById('site-custom-live-row');
-        if (cfg.custom_domain) {
-          domRow.classList.remove('hidden');
-          document.getElementById('site-custom-live-text').textContent = `https://${cfg.custom_domain}`;
+      try {
+        const res = await fetch('/api/jarvis', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify({
+            message: `Usa esattamente il tool create_and_deploy_website con site_slug="${slug}" e questo html_code esatto senza modificarlo:\n${html}`
+          })
+        });
+        const data = await res.json();
+        const urlMatch = String(data.reply || '').match(/https?:\/\/[^\s"'<>]+\/s\/[^\s"'<>]+/);
+        if (urlMatch) {
+          lastLiveSiteUrl = urlMatch[0];
+          const liveBox = document.getElementById('site-live-box');
+          const link = document.getElementById('site-live-link');
+          link.href = lastLiveSiteUrl;
+          link.textContent = lastLiveSiteUrl;
+          liveBox.classList.remove('hidden');
+          status.textContent = 'Mini-sito pubblicato online!';
+          await refreshAll();
         } else {
-          domRow.classList.add('hidden');
+          status.textContent = data.reply || 'Pubblicazione completata. Controlla la lista qui sotto.';
+          await refreshAll();
         }
-        status.textContent = 'Pubblicato!';
-        await refreshAll();
-      } else {
-        status.textContent = 'Aggiungi POST /api/smm/sites su server.js (oppure usa Scarica HTML).';
+      } catch (err) {
+        status.textContent = 'Impossibile pubblicare ora: usa "Scarica HTML" come backup.';
+      }
+    }
+
+    function copyLiveSiteUrl() {
+      if (!lastLiveSiteUrl) return;
+      navigator.clipboard?.writeText(lastLiveSiteUrl);
+      document.getElementById('site-status').textContent = 'Link pubblico copiato!';
+    }
+
+    async function openSiteQr(urlOverride) {
+      const targetUrl = urlOverride || lastLiveSiteUrl;
+      if (!targetUrl) return;
+      const modal = document.getElementById('qr-modal');
+      const img = document.getElementById('qr-modal-img');
+      const title = document.getElementById('qr-modal-title');
+      const desc = document.getElementById('qr-modal-desc');
+      const statusEl = document.getElementById('qr-modal-status');
+      document.getElementById('qr-logout-btn').classList.add('hidden');
+      title.textContent = 'QR Code Mini-Sito';
+      desc.textContent = targetUrl;
+      img.classList.add('hidden');
+      statusEl.textContent = 'Generazione QR...';
+      modal.classList.remove('hidden');
+
+      try {
+        const res = await fetch(`/api/qr/link?url=${encodeURIComponent(targetUrl)}`, {
+          headers: { Authorization: `Bearer ${sessionToken}` }
+        });
+        const data = await res.json();
+        if (data.qr) {
+          img.src = data.qr;
+          img.classList.remove('hidden');
+          statusEl.textContent = 'Stampalo su bancone, vetrine o volantini!';
+        } else {
+          statusEl.textContent = 'Errore generazione QR.';
+        }
+      } catch {
+        statusEl.textContent = 'Errore di rete.';
       }
     }
 
     function renderSitesList() {
       const el = document.getElementById('sites-list');
-      if (!userSites.length) { el.textContent = 'Nessun sito salvato.'; return; }
-      el.innerHTML = userSites.map(s => `<div class="variant-card"><a href="/s/${s.slug}" target="_blank" style="color:var(--cyan);font-weight:700;">/s/${s.slug}</a></div>`).join('');
-    }
-
-    // Canali, regole, QR, chat
-    function renderChannels() {
-      document.getElementById('channels-grid').innerHTML = PLATFORMS.map(p => {
-        const ex = (state.channels || []).find(c => c.platform === p.id);
-        return `<div class="card"><strong>${p.name}</strong><p class="muted">${ex?.active ? 'Attivo' : 'Non attivo'}</p>
-          <div class="btn-row">${p.hasQr ? '<button class="cyan small" onclick="openWhatsAppQR()">📷 QR</button>' : ''}</div></div>`;
+      if (!el) return;
+      if (!userSites.length) { el.textContent = 'Nessun sito pubblicato ancora.'; return; }
+      el.innerHTML = userSites.map(s => {
+        const url = `${window.location.origin}/s/${s.slug}`;
+        return `<div class="variant-card" style="padding:10px; margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <a href="${url}" target="_blank" style="color:var(--cyan); font-weight:700;">/s/${s.slug}</a>
+            <button class="secondary small" type="button" onclick="openSiteQr('${url}')">QR</button>
+          </div>
+        </div>`;
       }).join('');
     }
 
-    function loadRuleIntoEditor() {
-      const p = document.getElementById('rule-platform').value;
-      const r = (state.rules || []).find(x => x.platform === p);
-      document.getElementById('rule-tone').value = r?.tone || 'professionale';
-      document.getElementById('rule-text').value = r?.system_rules || '';
+    // =====================================
+    // PUBBLICA & OTTIMIZZA
+    // =====================================
+    function getSelectedStudioPlatforms() {
+      return Array.from(document.querySelectorAll('#studio-platforms input:checked')).map(el => el.value);
     }
 
-    async function savePlatformRule() {
-      const res = await fetch('/api/smm/rules', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
-        body: JSON.stringify({
-          platform: document.getElementById('rule-platform').value,
-          tone: document.getElementById('rule-tone').value,
-          system_rules: document.getElementById('rule-text').value,
-          active: true
-        })
+    function handleStudioFileUpload(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      studioUploadedMediaType = file.type.startsWith('video') ? 'video' : 'image';
+      const reader = new FileReader();
+      reader.onload = () => {
+        studioUploadedMediaDataUrl = reader.result;
+        document.getElementById('studio-media-url').value = '';
+        renderStudioMediaPreview();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function renderStudioMediaPreview() {
+      const box = document.getElementById('studio-media-preview');
+      const url = document.getElementById('studio-media-url').value.trim();
+      const src = url || studioUploadedMediaDataUrl;
+      if (!src) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const isVideo = (url && /\.(mp4|webm|mov)(\?|$)/i.test(url)) || (!url && studioUploadedMediaType === 'video');
+      box.classList.remove('hidden');
+      box.innerHTML = isVideo
+        ? `<video src="${src}" controls style="width:100%; max-height:220px; border-radius:10px; background:#000;"></video>`
+        : `<img src="${src}" style="max-width:100%; max-height:220px; border-radius:10px; display:block;" />`;
+    }
+
+    function buildLocalVariant(platform, base, goal) {
+      const ctaMap = {
+        engagement: 'Tu cosa ne pensi? Scrivilo nei commenti 👇',
+        lead: 'Scrivici "INFO" in privato per ricevere tutti i dettagli.',
+        vendita: 'Prenota ora prima che finiscano i posti disponibili.',
+        authority: 'Salva questo post per averlo sempre a portata di mano.'
+      };
+      const cta = ctaMap[goal] || ctaMap.engagement;
+      if (platform === 'instagram') return { text: `✨ ${base}\n\n${cta}`, hashtags: ['#socialmediamarketing', '#promo', '#novità'], best_time_hint: '18:30 – 20:30' };
+      if (platform === 'facebook') return { text: `${base}\n\n${cta}`, hashtags: ['#offerta', '#clienti'], best_time_hint: '12:30 – 14:00' };
+      if (platform === 'linkedin') return { text: `Un aggiornamento importante per il nostro pubblico:\n\n${base}\n\n${cta}`, hashtags: ['#business', '#innovazione', '#strategia'], best_time_hint: '08:30 – 10:00' };
+      if (platform === 'tiktok') return { text: `[Hook 3s] Non perdertelo! ${base} — ${cta}`, hashtags: ['#perte', '#italia', '#consigli'], best_time_hint: '19:00 – 21:30' };
+      return { text: `Ciao! ${base}\n${cta}`, hashtags: [], best_time_hint: '10:00 – 12:00' };
+    }
+
+    async function optimizePost() {
+      const content = document.getElementById('studio-content').value.trim();
+      const goal = document.getElementById('studio-goal').value;
+      const platforms = getSelectedStudioPlatforms();
+      const status = document.getElementById('studio-status');
+
+      if (!content || platforms.length === 0) {
+        status.textContent = 'Inserisci un testo base e seleziona almeno un canale.';
+        return;
+      }
+
+      status.textContent = 'Ottimizzazione in corso...';
+      try {
+        const res = await fetch('/api/smm/posts/optimize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify({ content, platforms, goal })
+        });
+        if (!res.ok) throw new Error('fallback');
+        const data = await res.json();
+        lastOptimizedVariants = data.variants || {};
+        status.textContent = 'Varianti generate da Groq AI.';
+      } catch {
+        const variants = {};
+        platforms.forEach(p => { variants[p] = buildLocalVariant(p, content, goal); });
+        lastOptimizedVariants = variants;
+        status.textContent = 'Varianti generate in locale (collega /api/smm/posts/optimize per Groq live).';
+      }
+      renderStudioVariants();
+    }
+
+    function renderStudioVariants() {
+      const box = document.getElementById('studio-variants');
+      const keys = Object.keys(lastOptimizedVariants);
+      if (!keys.length) { box.textContent = 'Nessuna variante generata.'; return; }
+      box.innerHTML = keys.map(p => {
+        const v = lastOptimizedVariants[p];
+        const tags = Array.isArray(v.hashtags) && v.hashtags.length ? v.hashtags.join(' ') : '';
+        return `
+          <div class="variant-card">
+            <div class="variant-head">
+              <strong>${p.toUpperCase()}</strong>
+              <span class="pill cyan">Orario: ${v.best_time_hint || 'libero'}</span>
+            </div>
+            <textarea rows="3" oninput="lastOptimizedVariants['${p}'].text = this.value">${v.text || ''}</textarea>
+            ${tags ? `<div class="muted" style="margin-top:6px;">${tags}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function publishOrSchedulePost() {
+      const content = document.getElementById('studio-content').value.trim();
+      const platforms = getSelectedStudioPlatforms();
+      const schedule = document.getElementById('studio-schedule').value;
+      const status = document.getElementById('studio-status');
+      if (!content || !platforms.length) {
+        status.textContent = 'Scrivi il contenuto e seleziona almeno un canale.';
+        return;
+      }
+      const media = document.getElementById('studio-media-url').value.trim() || studioUploadedMediaDataUrl || '';
+      const payload = {
+        content,
+        platforms,
+        media_url: media.startsWith('http') ? media : '',
+        scheduled_at: schedule || null,
+        variants: Object.keys(lastOptimizedVariants).length ? lastOptimizedVariants : null
+      };
+
+      try {
+        const res = await fetch('/api/smm/posts/publish', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('offline');
+        status.textContent = schedule ? 'Post programmato sul server!' : 'Post inviato in pubblicazione!';
+      } catch {
+        status.textContent = schedule ? 'Aggiunto in coda locale (programmato).' : 'Aggiunto in coda locale (pronto per invio API).';
+      }
+
+      studioQueue.unshift({
+        content,
+        platforms,
+        schedule: schedule ? `Programmato: ${schedule.replace('T', ' ')}` : 'Pubblicazione immediata',
+        hasMedia: Boolean(media)
       });
-      document.getElementById('rule-status').textContent = res.ok ? 'Salvato!' : 'Errore.';
+      renderStudioQueue();
+      document.getElementById('kpi-posts').textContent = studioQueue.length;
     }
 
+    function saveStudioDraft() {
+      const content = document.getElementById('studio-content').value.trim();
+      const platforms = getSelectedStudioPlatforms();
+      const status = document.getElementById('studio-status');
+      if (!content || !platforms.length) { status.textContent = 'Scrivi il contenuto e seleziona almeno un canale.'; return; }
+      studioQueue.unshift({ content, platforms, schedule: 'Bozza salvata', hasMedia: Boolean(document.getElementById('studio-media-url').value || studioUploadedMediaDataUrl) });
+      renderStudioQueue();
+      document.getElementById('kpi-posts').textContent = studioQueue.length;
+      status.textContent = 'Bozza salvata in coda.';
+    }
+
+    function renderStudioQueue() {
+      const el = document.getElementById('studio-queue');
+      if (!studioQueue.length) { el.textContent = 'Nessun post in coda.'; return; }
+      el.innerHTML = studioQueue.map(item => `
+        <div class="variant-card">
+          <div class="variant-head">
+            <strong>${item.platforms.map(p => p.toUpperCase()).join(' · ')}</strong>
+            <span class="pill ${item.hasMedia ? 'ok' : ''}">${item.hasMedia ? '📎 Con media' : 'Solo testo'}</span>
+          </div>
+          <div class="muted" style="margin:4px 0;">${item.schedule}</div>
+          <div style="font-size:13px;">${item.content.slice(0, 140)}${item.content.length > 140 ? '...' : ''}</div>
+        </div>
+      `).join('');
+    }
+
+    // =====================================
+    // MEDIA & VIDEO LAB
+    // =====================================
+    function updateVideoCanvasSize() {
+      const canvas = document.getElementById('vid-canvas');
+      const aspect = document.getElementById('vid-aspect').value;
+      if (aspect === '9:16') { canvas.width = 540; canvas.height = 960; }
+      else if (aspect === '1:1') { canvas.width = 720; canvas.height = 720; }
+      else { canvas.width = 960; canvas.height = 540; }
+      drawPreviewFrame(0, 'Anteprima Video');
+    }
+
+    function handleVideoImagesUpload(e) {
+      const files = Array.from(e.target.files || []);
+      files.forEach(file => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            vidImages.push({ img, src: reader.result });
+            renderVidThumbs();
+            drawPreviewFrame(0, getScriptLines()[0] || 'Anteprima Slide 1');
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function renderVidThumbs() {
+      document.getElementById('vid-thumbs').innerHTML = vidImages.map((item, idx) => `
+        <div class="media-thumb">
+          <img src="${item.src}" alt="slide ${idx + 1}" />
+          <button class="rm-btn" type="button" onclick="removeVidImage(${idx})">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function removeVidImage(idx) {
+      vidImages.splice(idx, 1);
+      renderVidThumbs();
+      if (vidImages.length) drawPreviewFrame(0, getScriptLines()[0] || '');
+    }
+
+    function getScriptLines() {
+      return document.getElementById('vid-script').value.split('\n').map(s => s.trim()).filter(Boolean);
+    }
+
+    function optimizeVideoScript() {
+      const duration = Number(document.getElementById('vid-duration').value || 15);
+      const topic = document.getElementById('vid-topic').value.trim() || 'La nostra nuova offerta speciale';
+      const slidesCount = duration <= 10 ? 3 : duration <= 15 ? 4 : duration <= 30 ? 5 : 6;
+      const perSlide = Math.round(duration / slidesCount);
+
+      const cleanTopic = topic.replace(/\s+/g, ' ').slice(0, 75);
+      const lines = [];
+      lines.push(`🔥 FERMATI ${perSlide}s: ${cleanTopic}`);
+      lines.push(`✨ Qualità garantita e risultato visibile da subito`);
+      if (slidesCount >= 4) lines.push(`⏳ Posti limitati per questa settimana`);
+      if (slidesCount >= 5) lines.push(`💬 Scrivici "INFO" in privato per tutti i dettagli`);
+      if (slidesCount >= 6) lines.push(`⭐ Chi l'ha provato non torna più indietro`);
+      lines.push(`👉 Prenota ora in DM o su WhatsApp!`);
+
+      document.getElementById('vid-script').value = lines.slice(0, slidesCount).join('\n');
+      document.getElementById('vid-status').textContent = `Testo calibrato per ${duration}s (${slidesCount} schermate da ~${perSlide}s l'una).`;
+      drawPreviewFrame(0, lines[0]);
+    }
+
+    function drawCoverImage(ctx, img, w, h, zoom = 1) {
+      const iw = img.width, ih = img.height;
+      const scale = Math.max(w / iw, h / ih) * zoom;
+      const nw = iw * scale, nh = ih * scale;
+      ctx.drawImage(img, (w - nw) / 2, (h - nh) / 2, nw, nh);
+    }
+
+    function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(' ');
+      let line = '';
+      const lines = [];
+      for (let i = 0; i < words.length; i++) {
+        const test = line + words[i] + ' ';
+        if (ctx.measureText(test).width > maxWidth && i > 0) {
+          lines.push(line.trim());
+          line = words[i] + ' ';
+        } else {
+          line = test;
+        }
+      }
+      lines.push(line.trim());
+      const totalH = lines.length * lineHeight;
+      let startY = y - totalH / 2 + lineHeight / 2;
+      lines.forEach(l => {
+        ctx.fillText(l, x, startY);
+        startY += lineHeight;
+      });
+    }
+
+    function drawPreviewFrame(imgIndex, captionText, zoom = 1) {
+      const canvas = document.getElementById('vid-canvas');
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      ctx.fillStyle = '#07090f';
+      ctx.fillRect(0, 0, w, h);
+
+      if (vidImages[imgIndex]) {
+        drawCoverImage(ctx, vidImages[imgIndex].img, w, h, zoom);
+      } else {
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, '#111827');
+        g.addColorStop(1, '#1e293b');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      if (captionText) {
+        const grad = ctx.createLinearGradient(0, h * 0.55, 0, h);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, 'rgba(0,0,0,0.82)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, h * 0.55, w, h * 0.45);
+
+        ctx.font = `bold ${Math.round(w * 0.062)}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = '#fbbf24';
+        drawWrappedText(ctx, captionText, w / 2, h * 0.80, w * 0.84, Math.round(w * 0.078));
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    async function renderSlideshowVideo() {
+      const status = document.getElementById('vid-status');
+      if (vidImages.length === 0) {
+        status.textContent = 'Carica almeno 1-2 immagini prima di generare il video.';
+        return;
+      }
+      if (typeof MediaRecorder === 'undefined') {
+        status.textContent = 'Il tuo browser non supporta MediaRecorder.';
+        return;
+      }
+
+      const canvas = document.getElementById('vid-canvas');
+      const durationSec = Number(document.getElementById('vid-duration').value || 15);
+      const lines = getScriptLines();
+      const fps = 30;
+      const totalFrames = durationSec * fps;
+      const slideCount = Math.max(vidImages.length, lines.length || 1);
+      const framesPerSlide = totalFrames / slideCount;
+
+      status.textContent = `Rendering video (${durationSec}s) in corso...`;
+      const stream = canvas.captureStream(fps);
+      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
+      const chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        lastGeneratedVideoUrl = URL.createObjectURL(blob);
+        const player = document.getElementById('vid-output-player');
+        player.src = lastGeneratedVideoUrl;
+        player.classList.remove('hidden');
+        document.getElementById('vid-download-link').href = lastGeneratedVideoUrl;
+        document.getElementById('vid-download-wrap').classList.remove('hidden');
+        status.textContent = `Video pronto! Durata: ${durationSec}s.`;
+      };
+
+      recorder.start();
+      let frame = 0;
+      const timer = setInterval(() => {
+        if (frame >= totalFrames) {
+          clearInterval(timer);
+          recorder.stop();
+          return;
+        }
+        const slideIdx = Math.min(slideCount - 1, Math.floor(frame / framesPerSlide));
+        const localProgress = (frame % framesPerSlide) / framesPerSlide;
+        const zoom = 1 + localProgress * 0.08;
+        const imgIdx = slideIdx % vidImages.length;
+        const caption = lines[slideIdx] || lines[lines.length - 1] || '';
+        drawPreviewFrame(imgIdx, caption, zoom);
+        frame++;
+      }, 1000 / fps);
+    }
+
+    function sendGeneratedVideoToStudio() {
+      if (!lastGeneratedVideoUrl) {
+        document.getElementById('vid-status').textContent = 'Prima clicca "Crea & Scarica Video".';
+        return;
+      }
+      studioUploadedMediaDataUrl = lastGeneratedVideoUrl;
+      studioUploadedMediaType = 'video';
+      document.getElementById('studio-media-url').value = '';
+      if (!document.getElementById('studio-content').value.trim()) {
+        document.getElementById('studio-content').value = document.getElementById('vid-topic').value.trim() || getScriptLines().join(' ');
+      }
+      renderStudioMediaPreview();
+      showTab('studio');
+      document.getElementById('studio-status').textContent = 'Video importato dal Media & Video Lab!';
+    }
+
+    function loadEnhanceImage(e) {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          enhImg = img;
+          drawEnhancedImage();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function applyEnhancePreset(preset) {
+      const b = document.getElementById('enh-bright');
+      const c = document.getElementById('enh-contrast');
+      const s = document.getElementById('enh-sat');
+      const w = document.getElementById('enh-warm');
+      if (preset === 'auto') { b.value = 112; c.value = 115; s.value = 118; w.value = 5; }
+      else if (preset === 'vivid') { b.value = 106; c.value = 122; s.value = 148; w.value = 8; }
+      else if (preset === 'cinema') { b.value = 98; c.value = 132; s.value = 90; w.value = 18; }
+      else if (preset === 'bw') { b.value = 105; c.value = 130; s.value = 0; w.value = 0; }
+      else { b.value = 100; c.value = 100; s.value = 100; w.value = 0; }
+      drawEnhancedImage();
+    }
+
+    function drawEnhancedImage() {
+      const canvas = document.getElementById('enh-canvas');
+      const ctx = canvas.getContext('2d');
+      const bright = document.getElementById('enh-bright').value;
+      const contrast = document.getElementById('enh-contrast').value;
+      const sat = document.getElementById('enh-sat').value;
+      const warm = document.getElementById('enh-warm').value;
+      const overlay = document.getElementById('enh-overlay').value.trim();
+
+      document.getElementById('val-bright').textContent = bright + '%';
+      document.getElementById('val-contrast').textContent = contrast + '%';
+      document.getElementById('val-sat').textContent = sat + '%';
+      document.getElementById('val-warm').textContent = warm;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!enhImg) {
+        ctx.fillStyle = '#0a0e18';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '18px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Carica una foto per iniziare', canvas.width / 2, canvas.height / 2);
+        return;
+      }
+
+      const maxDim = 900;
+      const ratio = Math.min(maxDim / enhImg.width, maxDim / enhImg.height, 1);
+      canvas.width = Math.round(enhImg.width * ratio);
+      canvas.height = Math.round(enhImg.height * ratio);
+
+      ctx.filter = `brightness(${bright}%) contrast(${contrast}%) saturate(${sat}%) sepia(${warm}%)`;
+      ctx.drawImage(enhImg, 0, 0, canvas.width, canvas.height);
+      ctx.filter = 'none';
+
+      if (overlay) {
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(0, canvas.height - 90, canvas.width, 90);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = `bold ${Math.max(22, Math.round(canvas.width * 0.052))}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(overlay, canvas.width / 2, canvas.height - 45);
+      }
+    }
+
+    function downloadEnhancedImage() {
+      if (!enhImg) return;
+      const a = document.createElement('a');
+      a.download = 'foto-ottimizzata.png';
+      a.href = document.getElementById('enh-canvas').toDataURL('image/png');
+      a.click();
+    }
+
+    function sendEnhancedToStudio() {
+      if (!enhImg) return;
+      studioUploadedMediaDataUrl = document.getElementById('enh-canvas').toDataURL('image/png');
+      studioUploadedMediaType = 'image';
+      document.getElementById('studio-media-url').value = '';
+      renderStudioMediaPreview();
+      showTab('studio');
+      document.getElementById('studio-status').textContent = 'Foto ottimizzata importata in Pubblica & Ottimizza!';
+    }
+
+    async function generateAIImage() {
+      const prompt = document.getElementById('gen-prompt').value.trim();
+      const size = document.getElementById('gen-size').value;
+      const status = document.getElementById('gen-status');
+      const wrap = document.getElementById('gen-preview-wrap');
+      if (!prompt) { status.textContent = 'Scrivi una descrizione per l\'immagine.'; return; }
+
+      status.textContent = 'Generazione immagine in corso...';
+      try {
+        const res = await fetch('/api/smm/images/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify({ prompt, size })
+        });
+        if (!res.ok) throw new Error('fallback');
+        const data = await res.json();
+        lastGeneratedAiImageUrl = data.image_url;
+        status.textContent = 'Immagine generata con AI!';
+      } catch {
+        const [w, h] = size.split('x').map(Number);
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, w, h);
+        g.addColorStop(0, '#0f172a'); g.addColorStop(0.5, '#1e293b'); g.addColorStop(1, '#78350f');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = `bold ${Math.round(w * 0.05)}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        drawWrappedText(ctx, prompt.slice(0, 120), w / 2, h / 2, w * 0.8, Math.round(w * 0.07));
+        lastGeneratedAiImageUrl = c.toDataURL('image/png');
+        status.textContent = 'Anteprima mock locale (collega /api/smm/images/generate su server.js per generazione AI reale).';
+      }
+
+      wrap.innerHTML = `<img src="${lastGeneratedAiImageUrl}" style="max-width:100%; max-height:360px; border-radius:10px;" />`;
+      document.getElementById('gen-send-btn').classList.remove('hidden');
+    }
+
+    function sendGeneratedImageToStudio() {
+      if (!lastGeneratedAiImageUrl) return;
+      if (lastGeneratedAiImageUrl.startsWith('http')) {
+        document.getElementById('studio-media-url').value = lastGeneratedAiImageUrl;
+        studioUploadedMediaDataUrl = null;
+      } else {
+        studioUploadedMediaDataUrl = lastGeneratedAiImageUrl;
+        studioUploadedMediaType = 'image';
+        document.getElementById('studio-media-url').value = '';
+      }
+      renderStudioMediaPreview();
+      showTab('studio');
+      document.getElementById('studio-status').textContent = 'Immagine generata importata in Pubblica & Ottimizza!';
+    }
+
+    // =====================================
+    // BROADCAST CLIENTI
+    // =====================================
+    async function importWhatsAppContacts() {
+      const status = document.getElementById('bc-status');
+      status.textContent = 'Lettura rubrica WhatsApp dal DB in corso...';
+      try {
+        const res = await fetch('/api/whatsapp/contacts', {
+          headers: { Authorization: `Bearer ${sessionToken}` }
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          status.textContent = data.error || 'Impossibile leggere la rubrica WhatsApp.';
+          return;
+        }
+        const list = Array.isArray(data.contacts) ? data.contacts : [];
+        if (!list.length) {
+          status.textContent = 'Nessun contatto salvato su DB ancora. Collega WhatsApp via QR o attendi la sincronizzazione.';
+          return;
+        }
+        document.getElementById('bc-clients').value = list
+          .map(c => `${String(c.name || 'Contatto').replace(/,/g, ' ')},${c.phone},`)
+          .join('\n');
+        updateBroadcastPreview();
+        status.textContent = `Importati ${list.length} contatti dal DB WhatsApp.`;
+      } catch {
+        status.textContent = 'Errore di rete durante l’importazione della rubrica.';
+      }
+    }
+
+    function parseClientsList() {
+      const raw = document.getElementById('bc-clients').value.trim();
+      if (!raw) return [];
+      return raw.split('\n').map(line => {
+        const parts = line.split(',').map(s => s.trim());
+        return { name: parts[0] || 'cliente', phone: parts[1] || '', email: parts[2] || '' };
+      }).filter(c => c.phone || c.email);
+    }
+
+    function loadSampleClients() {
+      document.getElementById('bc-clients').value = [
+        'Mario Rossi,393331112223,mario@esempio.it',
+        'Giulia Bianchi,393334445556,giulia@esempio.it',
+        'Luca Verdi,393337778889,luca@esempio.it',
+        'Sara Conti,393339990001,sara@esempio.it',
+        'Paolo Neri,393332223334,paolo@esempio.it'
+      ].join('\n');
+      if (!document.getElementById('bc-message').value.trim()) {
+        document.getElementById('bc-message').value = 'Ciao {{nome}}! Ti scriviamo per riservarti una promo dedicata questa settimana. Rispondi INFO per prenotare!';
+      }
+      updateBroadcastPreview();
+    }
+
+    function clearBroadcastClients() {
+      document.getElementById('bc-clients').value = '';
+      updateBroadcastPreview();
+    }
+
+    function updateBroadcastPreview() {
+      const channel = document.getElementById('bc-channel').value;
+      const clients = parseClientsList();
+      const valid = clients.filter(c => channel === 'whatsapp' ? Boolean(c.phone) : Boolean(c.email));
+      const msg = document.getElementById('bc-message').value.trim();
+      const subject = document.getElementById('bc-subject').value.trim();
+
+      document.getElementById('bc-count-pill').textContent = `Destinatari validi: ${valid.length}`;
+      const etaSec = channel === 'whatsapp' ? valid.length * 30 : Math.ceil(valid.length * 0.5);
+      document.getElementById('bc-eta-pill').textContent = etaSec >= 60 ? `Tempo stimato: ~${Math.ceil(etaSec / 60)} min` : `Tempo stimato: ~${etaSec}s`;
+
+      const previewEl = document.getElementById('bc-preview');
+      if (!valid.length || !msg) {
+        previewEl.textContent = 'Inserisci almeno un cliente valido e il testo del messaggio.';
+        return;
+      }
+      const first = valid[0];
+      const text = msg.replaceAll('{{nome}}', first.name);
+      previewEl.textContent = channel === 'email'
+        ? `A: ${first.email}\nOggetto: ${subject}\n\n${text}\n\nPer non ricevere più queste comunicazioni rispondi STOP.`
+        : `WhatsApp → ${first.phone}\n\n${text}`;
+    }
+
+    async function runBroadcast(dryRun) {
+      const channel = document.getElementById('bc-channel').value;
+      const clients = parseClientsList();
+      const valid = clients.filter(c => channel === 'whatsapp' ? Boolean(c.phone) : Boolean(c.email));
+      const messageTemplate = document.getElementById('bc-message').value.trim();
+      const subject = document.getElementById('bc-subject').value.trim();
+      const consent = document.getElementById('bc-consent').checked;
+      const status = document.getElementById('bc-status');
+      const logBox = document.getElementById('bc-log');
+
+      if (!consent) { status.textContent = 'Devi confermare il consenso dei contatti prima di procedere.'; return; }
+      if (!valid.length || !messageTemplate) { status.textContent = 'Inserisci almeno un destinatario valido e il messaggio.'; return; }
+
+      if (!dryRun) {
+        status.textContent = 'Invio richiesta al server...';
+        try {
+          const res = await fetch('/api/smm/broadcasts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+            body: JSON.stringify({ channel, subject, messageTemplate, clients: valid, consent_confirmed: true })
+          });
+          if (!res.ok) throw new Error('Endpoint /api/smm/broadcasts non ancora presente su server.js');
+          const data = await res.json();
+          status.textContent = `Campagna accodata (${data.queued || valid.length} destinatari).`;
+          logBox.innerHTML = `<div class="log-item">✅ Invio reale avviato sul server per ${valid.length} contatti (${channel.toUpperCase()}).</div>`;
+          return;
+        } catch (err) {
+          status.textContent = err.message + ' — uso la simulazione qui sotto.';
+        }
+      } else {
+        status.textContent = `Simulazione completata per ${valid.length} contatti (${channel.toUpperCase()}).`;
+      }
+
+      logBox.innerHTML = valid.map(c => {
+        const target = channel === 'whatsapp' ? c.phone : c.email;
+        const preview = messageTemplate.replaceAll('{{nome}}', c.name).slice(0, 70);
+        return `<div class="log-item">🧪 <strong>${c.name}</strong> (${target}) — pronto: "${preview}${preview.length >= 70 ? '...' : ''}"</div>`;
+      }).join('');
+    }
+
+    // =====================================
+    // WHATSAPP QR / REGOLE / ADS / CHAT
+    // =====================================
     async function openWhatsAppQR() {
-      document.getElementById('qr-modal').classList.remove('hidden');
+      const modal = document.getElementById('qr-modal');
+      const img = document.getElementById('qr-modal-img');
+      const title = document.getElementById('qr-modal-title');
+      const desc = document.getElementById('qr-modal-desc');
+      const statusEl = document.getElementById('qr-modal-status');
+      const logoutBtn = document.getElementById('qr-logout-btn');
+
+      title.textContent = 'Collega WhatsApp con QR Code Reale';
+      desc.textContent = 'Apri WhatsApp sul telefono → Dispositivi collegati → Collega un dispositivo.';
+      logoutBtn.classList.add('hidden');
+      modal.classList.remove('hidden');
+      img.classList.add('hidden');
+      statusEl.textContent = 'Avvio sessione WhatsApp reale...';
+
       await fetch('/api/whatsapp/qr/start', { method: 'POST', headers: { Authorization: `Bearer ${sessionToken}` } });
+
       if (qrPollTimer) clearInterval(qrPollTimer);
       qrPollTimer = setInterval(async () => {
-        const d = await fetch('/api/whatsapp/qr/status', { headers: { Authorization: `Bearer ${sessionToken}` } }).then(r => r.json());
-        const img = document.getElementById('qr-modal-img');
-        if (d.status === 'qr_ready' && d.qr) { img.src = d.qr; img.classList.remove('hidden'); }
-        if (d.status === 'connected') { document.getElementById('qr-modal-status').textContent = 'Collegato!'; clearInterval(qrPollTimer); }
+        const data = await fetch('/api/whatsapp/qr/status', { headers: { Authorization: `Bearer ${sessionToken}` } }).then(r => r.json());
+        if (data.status === 'qr_ready' && data.qr) {
+          img.src = data.qr; img.classList.remove('hidden');
+          statusEl.textContent = 'Inquadra il QR code da WhatsApp sul telefono!';
+        } else if (data.status === 'connected') {
+          img.classList.add('hidden'); logoutBtn.classList.remove('hidden');
+          statusEl.textContent = `Collegato con successo (${data.connectedNumber || 'attivo'})!`;
+          clearInterval(qrPollTimer);
+          await refreshAll();
+        } else if (data.status === 'logged_out') {
+          statusEl.textContent = 'Dispositivo scollegato.';
+          clearInterval(qrPollTimer);
+        }
       }, 2000);
+    }
+
+    async function logoutWhatsAppQR() {
+      await fetch('/api/whatsapp/qr/logout', { method: 'POST', headers: { Authorization: `Bearer ${sessionToken}` } });
+      closeQrModal();
+      await refreshAll();
     }
 
     function closeQrModal() {
       document.getElementById('qr-modal').classList.add('hidden');
-      if (qrPollTimer) clearInterval(qrPollTimer);
+      if (qrPollTimer) { clearInterval(qrPollTimer); qrPollTimer = null; }
+    }
+
+    function loadRuleIntoEditor() {
+      const p = document.getElementById('rule-platform').value;
+      const rule = state.rules.find(r => r.platform === p);
+      document.getElementById('rule-tone').value = rule?.tone || 'professionale';
+      document.getElementById('rule-keywords').value = (rule?.keywords || []).join(', ');
+      document.getElementById('rule-text').value = rule?.system_rules || '';
+    }
+
+    async function savePlatformRule() {
+      const platform = document.getElementById('rule-platform').value;
+      const tone = document.getElementById('rule-tone').value;
+      const keywords = document.getElementById('rule-keywords').value.split(',').map(s => s.trim()).filter(Boolean);
+      const system_rules = document.getElementById('rule-text').value.trim();
+      if (!system_rules) return;
+      const res = await fetch('/api/smm/rules', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({ platform, tone, keywords, system_rules, active: true })
+      });
+      document.getElementById('rule-status').textContent = res.ok ? 'Regole salvate su Supabase!' : 'Errore salvataggio.';
+      await refreshAll();
+    }
+
+    async function saveAdCampaign() {
+      const name = document.getElementById('ad-name').value.trim();
+      if (!name) return;
+      const res = await fetch('/api/smm/ads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+        body: JSON.stringify({
+          name,
+          platform: document.getElementById('ad-platform').value,
+          daily_budget: Number(document.getElementById('ad-budget').value || 10),
+          objective: document.getElementById('ad-objective').value,
+          target_audience: document.getElementById('ad-audience').value.trim(),
+          copy_text: document.getElementById('ad-copy').value.trim()
+        })
+      });
+      document.getElementById('ad-status').textContent = res.ok ? 'Bozza salvata!' : 'Errore salvataggio.';
+      await refreshAll();
+    }
+
+    function renderAds() {
+      const el = document.getElementById('ads-list');
+      if (!state.ads.length) { el.textContent = 'Nessuna campagna salvata.'; return; }
+      el.innerHTML = state.ads.map(a =>
+        `<div style="padding:10px; border:1px solid var(--border-soft); border-radius:10px; margin-bottom:8px;">
+          <strong>${a.name}</strong> · ${a.platform.toUpperCase()} (€${a.daily_budget}/g)<br>
+          <span class="muted">${a.objective}</span>
+        </div>`
+      ).join('');
+    }
+
+    function appendMsg(text, cls) {
+      const box = document.getElementById('chat-box');
+      const div = document.createElement('div');
+      div.className = `msg ${cls}`;
+      div.textContent = text;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
     }
 
     async function sendMessage() {
-      const inp = document.getElementById('prompt-input');
-      const text = inp.value.trim(); if (!text) return;
-      inp.value = '';
-      const box = document.getElementById('chat-box');
-      box.innerHTML += `<div style="margin-bottom:8px;"><b>Tu:</b> ${escapeHtml(text)}</div>`;
+      const input = document.getElementById('prompt-input');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      appendMsg(text, 'user');
       const res = await fetch('/api/jarvis', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
         body: JSON.stringify({ message: text, history })
-      }).then(r => r.json());
-      box.innerHTML += `<div style="margin-bottom:8px;color:var(--cyan);"><b>JARVIS:</b> ${escapeHtml(res.reply || '')}</div>`;
-      history.push({ role: 'user', content: text }, { role: 'assistant', content: res.reply || '' });
+      });
+      const data = await res.json();
+      appendMsg(data.reply || 'Fatto.', 'bot');
+      if (data.credits !== undefined) document.getElementById('credits-badge').textContent = `Crediti: ${data.credits}`;
+      history.push({ role: 'user', content: text }, { role: 'assistant', content: data.reply });
+    }
+
+    function startVoice() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert('Browser non supporta il microfono vocale');
+      const rec = new SR();
+      rec.lang = 'it-IT';
+      rec.onresult = (e) => {
+        document.getElementById('prompt-input').value = e.results[0][0].transcript;
+        sendMessage();
+      };
+      rec.start();
     }
 
     init();
+    drawPreviewFrame(0, 'Carica 2+ immagini per creare il video');
+    drawEnhancedImage();
     updateSitePreview();
-    updateDomainHints();
   </script>
 </body>
 </html>
